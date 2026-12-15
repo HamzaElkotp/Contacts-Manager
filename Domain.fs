@@ -1,4 +1,4 @@
-﻿module StoreController.Store
+﻿module Domain
 
 type Contact = {
     Id: string

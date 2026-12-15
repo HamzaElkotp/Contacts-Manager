@@ -2,7 +2,7 @@
 
 open System.IO
 open System.Text.Json
-open ContactStoreTypes
+open Domain
 
 
 let private jsonOptions = JsonSerializerOptions(WriteIndented = true)
@@ -12,5 +12,7 @@ let buildStore (contacts: Contact array) : ContactStore = {
     ByPhone = contacts |> Array.map (fun c -> c.PhoneNumber, c) |> Map.ofArray
     Items = contacts
 }
+
+
 
 
