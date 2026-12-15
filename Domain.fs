@@ -1,4 +1,4 @@
-﻿module ContactStoreTypes
+﻿module StoreController.Store
 
 type Contact = {
     Id: string
