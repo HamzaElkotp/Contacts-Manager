@@ -1,2 +1,8 @@
 ﻿// For more information see https://aka.ms/fsharp-console-apps
-printfn "Hello from F#"
+open UnitTest.StoreTest
+
+[<EntryPoint>]
+let main _ =
+   printfn "Hello from F#"
+   runStoreTest () |> ignore
+   0
