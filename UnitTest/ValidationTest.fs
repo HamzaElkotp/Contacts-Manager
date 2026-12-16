@@ -33,3 +33,13 @@ let runValidationTest () =
    check "Null name fails" (Result.isError (validateName null))
    check "Too short (1 char) fails" (Result.isError (validateName "A"))
    check "Too long (>20 chars) fails" (Result.isError (validateName (String.replicate 21 "a")))
+   printfn "\n=== 2. Phone Validation Tests ==="
+   check "Valid phone (11 digits)" (validatePhone "01099998888" phoneSource = Ok "01099998888")
+   check "Valid phone (7 digits min)" (validatePhone "0101234" emptySource = Ok "0101234")
+   check "Valid phone (15 digits max)" (validatePhone "123456789012345" emptySource = Ok "123456789012345")
+   check "Trims surrounding spaces" (validatePhone "  01099998888  " emptySource = Ok "01099998888")
+   check "Empty phone fails" (Result.isError (validatePhone "" emptySource))
+   check "Too short (<7 digits) fails" (Result.isError (validatePhone "123456" emptySource))
+   check "Too long (>15 digits) fails" (Result.isError (validatePhone "1234567890123456" emptySource))
+   check "Contains letters fails" (Result.isError (validatePhone "01012ABC678" emptySource))
+   check "Duplicate phone fails" (Result.isError (validatePhone "01012345678" phoneSource))
