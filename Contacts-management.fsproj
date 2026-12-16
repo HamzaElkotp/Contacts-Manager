@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <Compile Include="Domain.fs" />
+    <Compile Include="Validation\ContactValidation.fs" />
     <Compile Include="StoreController\Persistence.fs" />
     <Compile Include="StoreController\Store.fs" />
     <Compile Include="UnitTest\StoreTest.fs" />
