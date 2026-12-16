@@ -1,6 +1,9 @@
 module StoreContoller.Store
 
 open Domain
+open System
+
+let generateId () : string = Guid.NewGuid().ToString()
 
 let findContact (key: LookupKey) (store: ContactStore) : Contact option =
    match key with
@@ -8,11 +11,18 @@ let findContact (key: LookupKey) (store: ContactStore) : Contact option =
    | Phone phone -> Map.tryFind phone store.ByPhone
 
 
-let addContact (contact: Contact) (store: ContactStore) : ContactStore = {
-   ById = Map.add contact.Id contact store.ById
-   ByPhone = Map.add contact.PhoneNumber contact store.ByPhone
-   Items = Array.append store.Items [| contact |]
-}
+let addContact (data: ContactData) (store: ContactStore) : ContactStore =
+   let contact : Contact = {
+      Id = generateId ()
+      Name = data.Name
+      PhoneNumber = data.PhoneNumber
+      Email = data.Email
+   }
+   {
+      ById = Map.add contact.Id contact store.ById
+      ByPhone = Map.add contact.PhoneNumber contact store.ByPhone
+      Items = Array.append store.Items [| contact |]
+   }
 
 let deleteContact (key: LookupKey) (store: ContactStore) : ContactStore =
    match findContact key store with
