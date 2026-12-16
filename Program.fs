@@ -2,8 +2,8 @@ open System
 open System.Drawing
 open System.Drawing.Drawing2D
 open System.Windows.Forms
-
-type Contact = { FullName: string; PhoneNumber: string; EmailAddress: string; PhysicalAddress: string }
+open Contacts_management
+open ContactOperations
 
 [<EntryPoint>]
 let main _ =
@@ -16,13 +16,7 @@ let main _ =
     let mutedTextColor = Color.FromArgb(105, 121, 143)
     let borderColor = Color.FromArgb(226, 232, 240)
 
-    let mutable contacts =
-        [ { FullName = "Maya Hassan"; PhoneNumber = "+20 100 000 0101"; EmailAddress = "maya.hassan@example.com"; PhysicalAddress = "Maadi, Cairo" }
-          { FullName = "Omar Khalil"; PhoneNumber = "+20 100 000 0102"; EmailAddress = "omar.khalil@example.com"; PhysicalAddress = "Heliopolis, Cairo" }
-          { FullName = "Nour El-Sayed"; PhoneNumber = "+20 100 000 0103"; EmailAddress = "nour.elsayed@example.com"; PhysicalAddress = "Zamalek, Cairo" }
-          { FullName = "Karim Nabil"; PhoneNumber = "+20 100 000 0104"; EmailAddress = "karim.nabil@example.com"; PhysicalAddress = "Nasr City, Cairo" }
-          { FullName = "Salma Farouk"; PhoneNumber = "+20 100 000 0105"; EmailAddress = "salma.farouk@example.com"; PhysicalAddress = "Dokki, Giza" }
-          { FullName = "Youssef Adel"; PhoneNumber = "+20 100 000 0106"; EmailAddress = "youssef.adel@example.com"; PhysicalAddress = "New Cairo" } ]
+    let mutable contacts = ContactOperations.sampleContacts
 
     let form = new Form()
     form.Text <- "Contact Manager"
@@ -58,7 +52,7 @@ let main _ =
     header.Controls.Add(title)
 
     let subtitle = new Label()
-    subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" contacts.Length
+    subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" (Map.count contacts)
     subtitle.Font <- new Font("Segoe UI", 10.0F)
     subtitle.ForeColor <- mutedTextColor
     subtitle.AutoSize <- true
@@ -75,7 +69,7 @@ let main _ =
     header.Resize.Add(fun _ -> totalPanel.Left <- header.ClientSize.Width - totalPanel.Width)
 
     let totalNumber = new Label()
-    totalNumber.Text <- sprintf "%02d" contacts.Length
+    totalNumber.Text <- sprintf "%02d" (Map.count contacts)
     totalNumber.Font <- new Font("Segoe UI", 20.0F, FontStyle.Bold)
     totalNumber.ForeColor <- blueColor
     totalNumber.AutoSize <- true
@@ -207,7 +201,7 @@ let main _ =
     page.Controls.Add(footer, 0, 3)
 
     let pageSummary = new Label()
-    pageSummary.Text <- sprintf "Showing %d of %d contacts" contacts.Length contacts.Length
+    pageSummary.Text <- sprintf "Showing %d of %d contacts" (Map.count contacts) (Map.count contacts)
     pageSummary.AutoSize <- true
     pageSummary.ForeColor <- mutedTextColor
     pageSummary.Location <- Point(0, 17)
@@ -242,19 +236,16 @@ let main _ =
     let refreshContacts () =
         contactsGrid.Rows.Clear()
         let searchText = searchBox.Text.Trim()
-        let mutable displayedCount = 0
+        let searchField = if phoneOption.Checked then SearchField.Phone else SearchField.Name
+        let matchingContacts = ContactOperations.searchContacts searchField searchText contacts
 
-        for contactIndex, contact in List.indexed contacts do
-            let searchableValue = if phoneOption.Checked then contact.PhoneNumber else contact.FullName
-            if String.IsNullOrWhiteSpace(searchText)
-               || searchableValue.Contains(searchText, StringComparison.CurrentCultureIgnoreCase) then
-                let rowIndex = contactsGrid.Rows.Add(contact.FullName, contact.PhoneNumber, contact.EmailAddress, contact.PhysicalAddress, "View Details")
-                contactsGrid.Rows.[rowIndex].Tag <- contactIndex
-                displayedCount <- displayedCount + 1
+        for contactId, contact in matchingContacts do
+            let rowIndex = contactsGrid.Rows.Add(contact.FullName, contact.PhoneNumber, contact.EmailAddress, contact.PhysicalAddress, "View Details")
+            contactsGrid.Rows.[rowIndex].Tag <- contactId
 
-        pageSummary.Text <- sprintf "Showing %d of %d contacts" displayedCount contacts.Length
-        totalNumber.Text <- sprintf "%02d" contacts.Length
-        subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" contacts.Length
+        pageSummary.Text <- sprintf "Showing %d of %d contacts" matchingContacts.Length (Map.count contacts)
+        totalNumber.Text <- sprintf "%02d" (Map.count contacts)
+        subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" (Map.count contacts)
 
     searchBox.TextChanged.Add(fun _ -> refreshContacts())
     nameOption.CheckedChanged.Add(fun _ -> refreshContacts())
@@ -349,15 +340,13 @@ let main _ =
 
         saveButton.Click.Add(fun _ ->
             let newContact =
-                { FullName = fullNameBox.Text.Trim()
+                { Id = 0
+                  FullName = fullNameBox.Text.Trim()
                   PhoneNumber = phoneBox.Text.Trim()
                   EmailAddress = emailBox.Text.Trim()
                   PhysicalAddress = addressBox.Text.Trim() }
 
-            if String.IsNullOrWhiteSpace(newContact.FullName)
-               || String.IsNullOrWhiteSpace(newContact.PhoneNumber)
-               || String.IsNullOrWhiteSpace(newContact.EmailAddress)
-               || String.IsNullOrWhiteSpace(newContact.PhysicalAddress) then
+            if not (ContactOperations.hasRequiredFields newContact) then
                 MessageBox.Show(
                     "All fields are required. Please complete each field before saving.",
                     "Missing Contact Information",
@@ -366,7 +355,7 @@ let main _ =
                 )
                 |> ignore
             else
-                contacts <- contacts @ [ newContact ]
+                contacts <- ContactOperations.addContact newContact contacts
                 searchBox.Clear()
                 nameOption.Checked <- true
                 refreshContacts ()
@@ -462,15 +451,13 @@ let main _ =
         let mutable editedContact = None
         saveButton.Click.Add(fun _ ->
             let updatedContact =
-                { FullName = fullNameBox.Text.Trim()
+                { Id = contact.Id
+                  FullName = fullNameBox.Text.Trim()
                   PhoneNumber = phoneBox.Text.Trim()
                   EmailAddress = emailBox.Text.Trim()
                   PhysicalAddress = addressBox.Text.Trim() }
 
-            if String.IsNullOrWhiteSpace(updatedContact.FullName)
-               || String.IsNullOrWhiteSpace(updatedContact.PhoneNumber)
-               || String.IsNullOrWhiteSpace(updatedContact.EmailAddress)
-               || String.IsNullOrWhiteSpace(updatedContact.PhysicalAddress) then
+            if not (ContactOperations.hasRequiredFields updatedContact) then
                 MessageBox.Show(
                     "All fields are required. Please complete each field before saving.",
                     "Missing Contact Information",
@@ -495,8 +482,8 @@ let main _ =
             contact.FullName.Substring(0, 2)
         else
             contact.FullName.ToUpperInvariant()
-    let showContactDetails (contactIndex: int) =
-        let contact = contacts.[contactIndex]
+    let showContactDetails (contactId: int) =
+        let contact = contacts.[contactId]
         let detailsForm = new Form()
         detailsForm.Text <- "Contact Details"
         detailsForm.ClientSize <- Size(720, 700)
@@ -636,12 +623,9 @@ let main _ =
         editButton.Font <- new Font("Segoe UI", 9.0F, FontStyle.Bold)
         detailsForm.Controls.Add(editButton)
         editButton.Click.Add(fun _ ->
-            match showEditContactForm contacts.[contactIndex] detailsForm with
+            match showEditContactForm contacts.[contactId] detailsForm with
             | Some updatedContact ->
-                contacts <-
-                    contacts
-                    |> List.mapi (fun index existingContact ->
-                        if index = contactIndex then updatedContact else existingContact)
+                contacts <- ContactOperations.updateContact contactId updatedContact contacts
                 refreshContacts ()
                 avatar.Text <- (getContactInitials updatedContact).ToUpperInvariant()
                 nameLabel.Text <- updatedContact.FullName
@@ -671,11 +655,7 @@ let main _ =
                     MessageBoxIcon.Warning)
 
             if confirmation = DialogResult.Yes then
-                contacts <-
-                    contacts
-                    |> List.indexed
-                    |> List.choose (fun (index, existingContact) ->
-                        if index = contactIndex then None else Some existingContact)
+                contacts <- ContactOperations.deleteContact contactId contacts
                 refreshContacts ()
                 detailsForm.Close())
 
@@ -685,8 +665,8 @@ let main _ =
 
     contactsGrid.CellContentClick.Add(fun eventArgs ->
         if eventArgs.ColumnIndex = actionColumn.Index && eventArgs.RowIndex >= 0 then
-            let contactIndex = unbox<int> contactsGrid.Rows.[eventArgs.RowIndex].Tag
-            showContactDetails contactIndex)
+            let contactId = unbox<int> contactsGrid.Rows.[eventArgs.RowIndex].Tag
+            showContactDetails contactId)
     addButton.Click.Add(fun _ -> showAddContactForm ())
     refreshContacts ()
     Application.Run(form)
