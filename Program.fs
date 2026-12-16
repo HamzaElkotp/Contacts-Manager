@@ -24,9 +24,9 @@ let main _ =
             startupError <- Some message
             Map.empty
 
-    let saveContacts () =
-        match ContactStorage.saveContacts contacts with
-        | Ok () -> ()
+    let trySaveContacts (candidateContacts: Map<int, Contact>) =
+        match ContactStorage.saveContacts candidateContacts with
+        | Ok () -> true
         | Error message ->
             MessageBox.Show(
                 message,
@@ -34,6 +34,7 @@ let main _ =
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error)
             |> ignore
+            false
 
     let form = new Form()
     form.Text <- "Contact Manager"
@@ -372,12 +373,14 @@ let main _ =
                 )
                 |> ignore
             else
-                contacts <- ContactOperations.addContact newContact contacts
-                saveContacts ()
-                searchBox.Clear()
-                nameOption.Checked <- true
-                refreshContacts ()
-                addForm.Close())
+                let updatedContacts = ContactOperations.addContact newContact contacts
+
+                if trySaveContacts updatedContacts then
+                    contacts <- updatedContacts
+                    searchBox.Clear()
+                    nameOption.Checked <- true
+                    refreshContacts ()
+                    addForm.Close())
 
         cancelButton.Click.Add(fun _ -> addForm.Close())
         addForm.AcceptButton <- saveButton
@@ -484,8 +487,11 @@ let main _ =
                 )
                 |> ignore
             else
-                editedContact <- Some updatedContact
-                editForm.Close())
+                let updatedContacts = ContactOperations.updateContact contact.Id updatedContact contacts
+
+                if trySaveContacts updatedContacts then
+                    editedContact <- Some updatedContact
+                    editForm.Close())
 
         cancelButton.Click.Add(fun _ -> editForm.Close())
         editForm.AcceptButton <- saveButton
@@ -644,7 +650,6 @@ let main _ =
             match showEditContactForm contacts.[contactId] detailsForm with
             | Some updatedContact ->
                 contacts <- ContactOperations.updateContact contactId updatedContact contacts
-                saveContacts ()
                 refreshContacts ()
                 avatar.Text <- (getContactInitials updatedContact).ToUpperInvariant()
                 nameLabel.Text <- updatedContact.FullName
@@ -674,10 +679,12 @@ let main _ =
                     MessageBoxIcon.Warning)
 
             if confirmation = DialogResult.Yes then
-                contacts <- ContactOperations.deleteContact contactId contacts
-                saveContacts ()
-                refreshContacts ()
-                detailsForm.Close())
+                let updatedContacts = ContactOperations.deleteContact contactId contacts
+
+                if trySaveContacts updatedContacts then
+                    contacts <- updatedContacts
+                    refreshContacts ()
+                    detailsForm.Close())
 
         backButton.Click.Add(fun _ -> detailsForm.Close())
         detailsForm.CancelButton <- backButton

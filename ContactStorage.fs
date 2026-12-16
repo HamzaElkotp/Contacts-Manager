@@ -69,15 +69,8 @@ module ContactStorage =
 
                     if contacts |> Array.map fst |> Array.distinct |> Array.length <> contacts.Length then
                         Error(sprintf "The contacts file contains duplicate contact IDs:\n%s" contactsFilePath)
-                    elif
-                        contacts
-                        |> Array.exists (fun (_, contact) ->
-                            isNull contact.FullName
-                            || isNull contact.PhoneNumber
-                            || isNull contact.EmailAddress
-                            || isNull contact.PhysicalAddress)
-                    then
-                        Error(sprintf "The contacts file is missing required contact fields:\n%s" contactsFilePath)
+                    elif contacts |> Array.exists (fun (_, contact) -> not (ContactOperations.hasRequiredFields contact)) then
+                        Error(sprintf "The contacts file contains a contact with a missing or blank required field:\n%s" contactsFilePath)
                     else
                         Ok(Map.ofArray contacts)
             else
