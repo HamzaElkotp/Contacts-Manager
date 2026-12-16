@@ -4,7 +4,8 @@ open UnitTest.ValidationTest
 
 [<EntryPoint>]
 let main _ =
+   let filePath: string = "contacts.json"
    printfn "Hello from F#"
    runValidationTest ()
-   // runStoreTest () |> ignore
+   // runStoreTest (filePath) |> ignore
    0
