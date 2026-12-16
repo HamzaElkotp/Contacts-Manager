@@ -12,6 +12,7 @@
     <Compile Include="StoreController\Persistence.fs" />
     <Compile Include="StoreController\Store.fs" />
     <Compile Include="UnitTest\StoreTest.fs" />
+    <Compile Include="UnitTest\ValidationTest.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
