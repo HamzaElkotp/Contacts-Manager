@@ -13,20 +13,20 @@ let runStoreTest () =
 
     let mutable  updatedStore: ContactStore = 
         store
-        |> addContact { Id = "1"; Name = "Alice"; PhoneNumber = "01011112222"; Email = "alice@example.com" }
+        |> addContact { Id = "1"; Name = "Alice"; PhoneNumber = "01011112222"; Email = Some "alice@example.com" }
 
     printfn "New Contact was Added:\n%s" (FromArray updatedStore.Items |> string)
 
 
     updatedStore <-
         updatedStore
-        |> addContact { Id = "2"; Name = "Bob"; PhoneNumber = "01033334444"; Email = "bob@example.com" }
+        |> addContact { Id = "2"; Name = "Bob"; PhoneNumber = "01033334444"; Email = Some "bob@example.com" }
 
     printfn "New Contact was Added:\n%s" (FromArray updatedStore.Items |> string)
     
     updatedStore <- 
         updatedStore
-        |> replaceContact (Phone "01033334444") { Id = "2"; Name = "Robert"; PhoneNumber = "01099998888"; Email = "robert@example.com" }
+        |> replaceContact (Phone "01033334444") { Id = "2"; Name = "Robert"; PhoneNumber = "01099998888"; Email = Some "robert@example.com" }
     
     printfn "Contact was Updated:\n%s" (FromArray updatedStore.Items |> string)
 
