@@ -6,7 +6,6 @@ open System.Text.RegularExpressions
 
 
 let phoneExists (phone: string) (existingPhones: string list) : bool =
-
     existingPhones
     |> List.exists (fun existing ->
         not (isNull existing) && existing.Trim() = phone)
@@ -20,25 +19,18 @@ let phoneExists (phone: string) (existingPhones: string list) : bool =
 // 5. Must be unique.
 
 let validatePhone (phone: string) (existingPhones: string list) : Result<string, string> =
-
     let trimmedPhone =
         if isNull phone then "" else phone.Trim()
 
     match trimmedPhone with
-
-    | "" ->
-        Error "Phone number cannot be empty."
-
-    | p when p.Length < 7 || p.Length > 15 ->
+    | "" -> Error "Phone number cannot be empty."
+    | (p: string) when p.Length < 7 || p.Length > 15 ->
         Error "Phone number must contain between 7 and 15 digits."
-
-    | p when not (p |> Seq.forall (fun c -> c >= '0' && c <= '9')) ->
+    | (p: string) when not (p |> Seq.forall (fun c -> c >= '0' && c <= '9')) ->
         Error "Phone number must contain digits only."
-
-    | p when phoneExists p existingPhones ->
+    | (p: string) when phoneExists p existingPhones ->
         Error "This phone number already exists."
-
-    | p ->
+    | (p: string) ->
         Ok p
 
 
@@ -50,23 +42,15 @@ let validatePhone (phone: string) (existingPhones: string list) : Result<string,
 // 5. Email uniqueness is NOT required.
 
 let validateEmail (email: string) : Result<string option, string> =
+    let trimmedEmail: string = if isNull email then "" else email.Trim()
 
-    let trimmedEmail =
-        if isNull email then "" else email.Trim()
-
-    let emailPattern =
+    let emailPattern: string =
         @"^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(gmail\.com|outlook\.com)$"
 
     match trimmedEmail with
-
-    | "" ->
-        Ok None
-
-    | e when Regex.IsMatch(e, emailPattern, RegexOptions.IgnoreCase) ->
-        Ok (Some e)
-
-    | _ ->
-        Error "Please enter a valid Gmail or Outlook email address."
+    | "" -> Ok None
+    | (e: string) when Regex.IsMatch(e, emailPattern, RegexOptions.IgnoreCase) -> Ok (Some e)
+    | _ -> Error "Please enter a valid Gmail or Outlook email address."
 
 
 
@@ -78,21 +62,11 @@ let validateEmail (email: string) : Result<string option, string> =
 // 6. Cannot contain only whitespace.
 
 let validateName (name: string) : Result<string, string> =
-
-    let trimmedName =
-        if isNull name then "" else name.Trim()
+    let trimmedName: string = if isNull name then "" else name.Trim()
 
     match trimmedName with
-
-    | "" ->
-        Error "Name cannot be empty."
-
-    | n when n.Length < 2 ->
-        Error "Name must contain at least 2 characters."
-
-    | n when n.Length > 20 ->
-        Error "Name cannot exceed 20 characters."
-
-    | n ->
-        Ok n
+    | "" -> Error "Name cannot be empty."
+    | (n: string) when n.Length < 2 -> Error "Name must contain at least 2 characters."
+    | (n: string) when n.Length > 20 -> Error "Name cannot exceed 20 characters."
+    | (n: string) ->  Ok n
 
