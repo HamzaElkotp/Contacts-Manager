@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="Contact.fs" />
     <Compile Include="ContactOperations.fs" />
+    <Compile Include="ContactStorage.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 

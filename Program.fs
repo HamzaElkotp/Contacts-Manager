@@ -16,7 +16,24 @@ let main _ =
     let mutedTextColor = Color.FromArgb(105, 121, 143)
     let borderColor = Color.FromArgb(226, 232, 240)
 
-    let mutable contacts = ContactOperations.sampleContacts
+    let mutable startupError = None
+    let mutable contacts =
+        match ContactStorage.loadContacts () with
+        | Ok savedContacts -> savedContacts
+        | Error message ->
+            startupError <- Some message
+            Map.empty
+
+    let saveContacts () =
+        match ContactStorage.saveContacts contacts with
+        | Ok () -> ()
+        | Error message ->
+            MessageBox.Show(
+                message,
+                "Contact Save Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error)
+            |> ignore
 
     let form = new Form()
     form.Text <- "Contact Manager"
@@ -356,6 +373,7 @@ let main _ =
                 |> ignore
             else
                 contacts <- ContactOperations.addContact newContact contacts
+                saveContacts ()
                 searchBox.Clear()
                 nameOption.Checked <- true
                 refreshContacts ()
@@ -626,6 +644,7 @@ let main _ =
             match showEditContactForm contacts.[contactId] detailsForm with
             | Some updatedContact ->
                 contacts <- ContactOperations.updateContact contactId updatedContact contacts
+                saveContacts ()
                 refreshContacts ()
                 avatar.Text <- (getContactInitials updatedContact).ToUpperInvariant()
                 nameLabel.Text <- updatedContact.FullName
@@ -656,6 +675,7 @@ let main _ =
 
             if confirmation = DialogResult.Yes then
                 contacts <- ContactOperations.deleteContact contactId contacts
+                saveContacts ()
                 refreshContacts ()
                 detailsForm.Close())
 
@@ -668,6 +688,16 @@ let main _ =
             let contactId = unbox<int> contactsGrid.Rows.[eventArgs.RowIndex].Tag
             showContactDetails contactId)
     addButton.Click.Add(fun _ -> showAddContactForm ())
-    refreshContacts ()
-    Application.Run(form)
-    0
+    match startupError with
+    | Some message ->
+        MessageBox.Show(
+            message,
+            "Contact Load Error",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error)
+        |> ignore
+        1
+    | None ->
+        refreshContacts ()
+        Application.Run(form)
+        0
