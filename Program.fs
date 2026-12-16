@@ -661,6 +661,24 @@ let main _ =
         deleteButton.Font <- new Font("Segoe UI", 9.0F, FontStyle.Bold)
         detailsForm.Controls.Add(deleteButton)
 
+        deleteButton.Click.Add(fun _ ->
+            let confirmation =
+                MessageBox.Show(
+                    detailsForm,
+                    "Are you sure you want to delete this contact?",
+                    "Delete Contact",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning)
+
+            if confirmation = DialogResult.Yes then
+                contacts <-
+                    contacts
+                    |> List.indexed
+                    |> List.choose (fun (index, existingContact) ->
+                        if index = contactIndex then None else Some existingContact)
+                refreshContacts ()
+                detailsForm.Close())
+
         backButton.Click.Add(fun _ -> detailsForm.Close())
         detailsForm.CancelButton <- backButton
         detailsForm.ShowDialog(form) |> ignore
