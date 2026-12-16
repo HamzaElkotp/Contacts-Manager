@@ -71,4 +71,24 @@ let validateName (name: string) : Result<string, string> =
     | (n: string) ->  Ok n
 
 
+let validateContact
+    (data: ContactData)
+    (source: JsonSource)
+    : Result<ContactData, string list> =
+
+    let emailInput = data.Email |> Option.defaultValue ""
+
+    match validateName data.Name, validatePhone data.PhoneNumber source, validateEmail emailInput with
+    | Ok validName, Ok validPhone, Ok validEmail ->
+        Ok {
+            Name = validName
+            PhoneNumber = validPhone
+            Email = validEmail
+        }
+    | nameRes, phoneRes, emailRes ->
+        [ nameRes |> Result.map ignore
+          phoneRes |> Result.map ignore
+          emailRes |> Result.map ignore ]
+        |> List.choose (function Error msg -> Some msg | Ok _ -> None)
+        |> Error
 

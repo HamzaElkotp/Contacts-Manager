@@ -7,6 +7,12 @@ type Contact = {
     Email: string option
 }
 
+type ContactData = {
+    Name: string
+    PhoneNumber: string
+    Email: string option
+}
+
 type ContactStore = {
     ById: Map<string, Contact>
     ByPhone: Map<string, Contact>
