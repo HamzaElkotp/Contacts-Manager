@@ -21,6 +21,15 @@ let runValidationTest () =
       Name = "Existing User"
       PhoneNumber = "01012345678"
       Email = Some "existing@gmail.com"
+      
    }
    let phoneSource = FromPhoneMap (Map.ofList [ (existingContact.PhoneNumber, existingContact) ])
    let emptySource = FromPhoneMap Map.empty
+   printfn "=== 1. Name Validation Tests ==="
+   check "Valid name" (validateName "Ahmed Ali" = Ok "Ahmed Ali")
+   check "Trims surrounding spaces" (validateName "  Ahmed  " = Ok "Ahmed")
+   check "Empty name fails" (Result.isError (validateName ""))
+   check "Whitespace-only name fails" (Result.isError (validateName "    "))
+   check "Null name fails" (Result.isError (validateName null))
+   check "Too short (1 char) fails" (Result.isError (validateName "A"))
+   check "Too long (>20 chars) fails" (Result.isError (validateName (String.replicate 21 "a")))
