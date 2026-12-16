@@ -2,13 +2,13 @@
 module ContactValidation
 
 open System.Text.RegularExpressions
+open Domain
 
 
-
-let phoneExists (phone: string) (existingPhones: string list) : bool =
-    existingPhones
-    |> List.exists (fun existing ->
-        not (isNull existing) && existing.Trim() = phone)
+let phoneExists (phone: string) (source: JsonSource) : bool =
+    match source with
+    | FromPhoneMap phoneMap -> Map.containsKey phone phoneMap
+    | _ -> false
 
 
 
@@ -18,7 +18,7 @@ let phoneExists (phone: string) (existingPhones: string list) : bool =
 // 4. Surrounding whitespace is trimmed.
 // 5. Must be unique.
 
-let validatePhone (phone: string) (existingPhones: string list) : Result<string, string> =
+let validatePhone (phone: string) (source: JsonSource) : Result<string, string> =
     let trimmedPhone =
         if isNull phone then "" else phone.Trim()
 
@@ -28,7 +28,7 @@ let validatePhone (phone: string) (existingPhones: string list) : Result<string,
         Error "Phone number must contain between 7 and 15 digits."
     | (p: string) when not (p |> Seq.forall (fun c -> c >= '0' && c <= '9')) ->
         Error "Phone number must contain digits only."
-    | (p: string) when phoneExists p existingPhones ->
+    | (p: string) when phoneExists p source ->
         Error "This phone number already exists."
     | (p: string) ->
         Ok p
@@ -69,4 +69,6 @@ let validateName (name: string) : Result<string, string> =
     | (n: string) when n.Length < 2 -> Error "Name must contain at least 2 characters."
     | (n: string) when n.Length > 20 -> Error "Name cannot exceed 20 characters."
     | (n: string) ->  Ok n
+
+
 

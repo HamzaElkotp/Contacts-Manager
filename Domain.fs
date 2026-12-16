@@ -4,7 +4,7 @@ type Contact = {
     Id: string
     Name: string
     PhoneNumber: string
-    Email: string
+    Email: string option
 }
 
 type ContactStore = {
