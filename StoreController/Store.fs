@@ -1,36 +1,15 @@
-﻿module StoreContoller.Store
+module StoreContoller.Store
 
-open System.IO
-open System.Text.Json
 open Domain
 
+let findContact (key: LookupKey) (store: ContactStore) : Contact option =
+   match key with
+   | Id id -> Map.tryFind id store.ById
+   | Phone phone -> Map.tryFind phone store.ByPhone
 
-let private jsonOptions = JsonSerializerOptions(WriteIndented = true)
 
-// Builds a contact store from an array of contacts
-let buildStore (contacts: Contact array) : ContactStore = {
-    ById = contacts |> Array.map (fun c -> c.Id, c) |> Map.ofArray
-    ByPhone = contacts |> Array.map (fun c -> c.PhoneNumber, c) |> Map.ofArray
-    Items = contacts
+let addContact (contact: Contact) (store: ContactStore) : ContactStore = {
+   ById = Map.add contact.Id contact store.ById
+   ByPhone = Map.add contact.PhoneNumber contact store.ByPhone
+   Items = Array.append store.Items [| contact |]
 }
-
-// Convert the json files into ConstactStore
-let fromJson (json: string) : ContactStore = 
-    match JsonSerializer.Deserialize<Contact array>(json, jsonOptions) with
-    | null -> buildStore [||]
-    | arr -> buildStore arr
-
-
-let toJson (source : JsonSource) : string =
-    let contactsArray= 
-        match source with
-        | FromArray arr-> arr
-        | FromIdMap map -> map |> Map.values |> Seq.toArray
-        | FromPhoneMap map -> map |> Map.values |> Seq.toArray
-
-    JsonSerializer.Serialize(contactsArray, jsonOptions)
-
-
-
-
-
