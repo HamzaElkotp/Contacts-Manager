@@ -27,3 +27,7 @@ type JsonSource =
     | FromArray of Contact array
     | FromIdMap of Map<string, Contact>
     | FromPhoneMap of Map<string, Contact>
+
+type StoreError =
+    | NotFound of LookupKey
+    | ValidationErrors of string list
