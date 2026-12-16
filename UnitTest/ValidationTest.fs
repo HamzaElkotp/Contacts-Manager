@@ -54,3 +54,33 @@ let runValidationTest () =
    check "Missing username fails" (Result.isError (validateEmail "@gmail.com"))
    check "Missing @ fails" (Result.isError (validateEmail "ahmed.com"))
    check "Unsupported domain fails" (Result.isError (validateEmail "john@yahoo.com"))
+   printfn "\n=== 4. Full Contact Validation Tests ==="
+   let validData : ContactData = {
+      Name = "  Sara  "
+      PhoneNumber = " 01122334455 "
+      Email = Some " sara@gmail.com "
+   }
+   let expectedValid : ContactData = {
+      Name = "Sara"
+      PhoneNumber = "01122334455"
+      Email = Some "sara@gmail.com"
+   }
+   check "Valid full contact (trimmed)" (validateContact validData phoneSource = Ok expectedValid)
+
+   let validNoEmail : ContactData = {
+      Name = "Omar"
+      PhoneNumber = "01234567890"
+      Email = None
+   }
+   check "Valid contact without email" (validateContact validNoEmail phoneSource = Ok validNoEmail)
+
+   let allInvalid : ContactData = {
+      Name = "A"
+      PhoneNumber = "01012345678" // duplicate
+      Email = Some "bad-email"
+   }
+   match validateContact allInvalid phoneSource with
+   | Error errs -> check "Collects all 3 errors at once" (errs.Length = 3)
+   | Ok _ -> check "Collects all 3 errors at once" false
+
+   printfn "\n=== Summary: %d Passed, %d Failed ===" passed failed
