@@ -2,6 +2,8 @@ open System
 open System.Drawing
 open System.Windows.Forms
 
+type Contact = { FullName: string; PhoneNumber: string; EmailAddress: string; PhysicalAddress: string }
+
 [<EntryPoint>]
 let main _ =
     Application.EnableVisualStyles()
@@ -13,13 +15,13 @@ let main _ =
     let mutedTextColor = Color.FromArgb(105, 121, 143)
     let borderColor = Color.FromArgb(226, 232, 240)
 
-    let sampleContacts =
-        [| ("Maya Hassan", "+20 100 000 0101", "maya.hassan@example.com", "Maadi, Cairo")
-           ("Omar Khalil", "+20 100 000 0102", "omar.khalil@example.com", "Heliopolis, Cairo")
-           ("Nour El-Sayed", "+20 100 000 0103", "nour.elsayed@example.com", "Zamalek, Cairo")
-           ("Karim Nabil", "+20 100 000 0104", "karim.nabil@example.com", "Nasr City, Cairo")
-           ("Salma Farouk", "+20 100 000 0105", "salma.farouk@example.com", "Dokki, Giza")
-           ("Youssef Adel", "+20 100 000 0106", "youssef.adel@example.com", "New Cairo") |]
+    let mutable contacts =
+        [ { FullName = "Maya Hassan"; PhoneNumber = "+20 100 000 0101"; EmailAddress = "maya.hassan@example.com"; PhysicalAddress = "Maadi, Cairo" }
+          { FullName = "Omar Khalil"; PhoneNumber = "+20 100 000 0102"; EmailAddress = "omar.khalil@example.com"; PhysicalAddress = "Heliopolis, Cairo" }
+          { FullName = "Nour El-Sayed"; PhoneNumber = "+20 100 000 0103"; EmailAddress = "nour.elsayed@example.com"; PhysicalAddress = "Zamalek, Cairo" }
+          { FullName = "Karim Nabil"; PhoneNumber = "+20 100 000 0104"; EmailAddress = "karim.nabil@example.com"; PhysicalAddress = "Nasr City, Cairo" }
+          { FullName = "Salma Farouk"; PhoneNumber = "+20 100 000 0105"; EmailAddress = "salma.farouk@example.com"; PhysicalAddress = "Dokki, Giza" }
+          { FullName = "Youssef Adel"; PhoneNumber = "+20 100 000 0106"; EmailAddress = "youssef.adel@example.com"; PhysicalAddress = "New Cairo" } ]
 
     let form = new Form()
     form.Text <- "Contact Manager"
@@ -55,7 +57,7 @@ let main _ =
     header.Controls.Add(title)
 
     let subtitle = new Label()
-    subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" sampleContacts.Length
+    subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" contacts.Length
     subtitle.Font <- new Font("Segoe UI", 10.0F)
     subtitle.ForeColor <- mutedTextColor
     subtitle.AutoSize <- true
@@ -72,7 +74,7 @@ let main _ =
     header.Resize.Add(fun _ -> totalPanel.Left <- header.ClientSize.Width - totalPanel.Width)
 
     let totalNumber = new Label()
-    totalNumber.Text <- sprintf "%02d" sampleContacts.Length
+    totalNumber.Text <- sprintf "%02d" contacts.Length
     totalNumber.Font <- new Font("Segoe UI", 20.0F, FontStyle.Bold)
     totalNumber.ForeColor <- blueColor
     totalNumber.AutoSize <- true
@@ -142,7 +144,6 @@ let main _ =
     addButton.Font <- new Font("Segoe UI", 9.0F, FontStyle.Bold)
     toolbar.Controls.Add(addButton)
     toolbar.Resize.Add(fun _ -> addButton.Left <- toolbar.ClientSize.Width - addButton.Width)
-    addButton.Click.Add(fun _ -> MessageBox.Show("Add contact will be available in a later phase.", "Contact Manager") |> ignore)
 
     let tablePanel = new Panel()
     tablePanel.Dock <- DockStyle.Fill
@@ -205,7 +206,7 @@ let main _ =
     page.Controls.Add(footer, 0, 3)
 
     let pageSummary = new Label()
-    pageSummary.Text <- sprintf "Showing %d of %d contacts" sampleContacts.Length sampleContacts.Length
+    pageSummary.Text <- sprintf "Showing %d of %d contacts" contacts.Length contacts.Length
     pageSummary.AutoSize <- true
     pageSummary.ForeColor <- mutedTextColor
     pageSummary.Location <- Point(0, 17)
@@ -242,14 +243,16 @@ let main _ =
         let searchText = searchBox.Text.Trim()
         let mutable displayedCount = 0
 
-        for name, phone, email, address in sampleContacts do
-            let searchableValue = if phoneOption.Checked then phone else name
+        for contact in contacts do
+            let searchableValue = if phoneOption.Checked then contact.PhoneNumber else contact.FullName
             if String.IsNullOrWhiteSpace(searchText)
                || searchableValue.Contains(searchText, StringComparison.CurrentCultureIgnoreCase) then
-                contactsGrid.Rows.Add(name, phone, email, address, "View Details") |> ignore
+                contactsGrid.Rows.Add(contact.FullName, contact.PhoneNumber, contact.EmailAddress, contact.PhysicalAddress, "View Details") |> ignore
                 displayedCount <- displayedCount + 1
 
-        pageSummary.Text <- sprintf "Showing %d of %d contacts" displayedCount sampleContacts.Length
+        pageSummary.Text <- sprintf "Showing %d of %d contacts" displayedCount contacts.Length
+        totalNumber.Text <- sprintf "%02d" contacts.Length
+        subtitle.Text <- sprintf "Your contacts, all in one place  ·  %d total contacts" contacts.Length
 
     searchBox.TextChanged.Add(fun _ -> refreshContacts())
     nameOption.CheckedChanged.Add(fun _ -> refreshContacts())
@@ -258,6 +261,123 @@ let main _ =
         if eventArgs.ColumnIndex = actionColumn.Index && eventArgs.RowIndex >= 0 then
             MessageBox.Show("Contact details will be available in a later phase.", "Contact Manager") |> ignore)
 
+    let showAddContactForm () =
+        let addForm = new Form()
+        addForm.Text <- "Add New Contact"
+        addForm.ClientSize <- Size(560, 650)
+        addForm.FormBorderStyle <- FormBorderStyle.FixedDialog
+        addForm.MaximizeBox <- false
+        addForm.MinimizeBox <- false
+        addForm.StartPosition <- FormStartPosition.CenterParent
+        addForm.BackColor <- backgroundColor
+        addForm.Font <- new Font("Segoe UI", 10.0F)
+
+        let formTitle = new Label()
+        formTitle.Text <- "Add New Contact"
+        formTitle.Font <- new Font("Segoe UI", 21.0F, FontStyle.Bold)
+        formTitle.ForeColor <- darkTextColor
+        formTitle.AutoSize <- true
+        formTitle.Location <- Point(32, 24)
+        addForm.Controls.Add(formTitle)
+
+        let formSubtitle = new Label()
+        formSubtitle.Text <- "Enter the contact details below."
+        formSubtitle.ForeColor <- mutedTextColor
+        formSubtitle.AutoSize <- true
+        formSubtitle.Location <- Point(34, 67)
+        addForm.Controls.Add(formSubtitle)
+
+        let createFieldLabel text top =
+            let fieldLabel = new Label()
+            fieldLabel.Text <- text
+            fieldLabel.AutoSize <- true
+            fieldLabel.ForeColor <- darkTextColor
+            fieldLabel.Font <- new Font("Segoe UI", 9.0F, FontStyle.Bold)
+            fieldLabel.Location <- Point(34, top)
+            addForm.Controls.Add(fieldLabel)
+            fieldLabel
+
+        let createTextBox top height multiline =
+            let textBox = new TextBox()
+            textBox.Font <- new Font("Segoe UI", 10.0F)
+            textBox.Location <- Point(34, top)
+            textBox.Size <- Size(492, height)
+            textBox.Multiline <- multiline
+            if multiline then
+                textBox.ScrollBars <- ScrollBars.Vertical
+            addForm.Controls.Add(textBox)
+            textBox
+
+        createFieldLabel "Full Name" 112 |> ignore
+        let fullNameBox = createTextBox 136 34 false
+        fullNameBox.PlaceholderText <- "Enter full name"
+
+        createFieldLabel "Phone Number" 190 |> ignore
+        let phoneBox = createTextBox 214 34 false
+        phoneBox.PlaceholderText <- "Enter phone number"
+
+        createFieldLabel "Email Address" 268 |> ignore
+        let emailBox = createTextBox 292 34 false
+        emailBox.PlaceholderText <- "Enter email address"
+
+        createFieldLabel "Physical Address" 346 |> ignore
+        let addressBox = createTextBox 370 100 true
+        addressBox.PlaceholderText <- "Enter physical address"
+
+        let saveButton = new Button()
+        saveButton.Text <- "Save Contact"
+        saveButton.Size <- Size(148, 42)
+        saveButton.Location <- Point(220, 570)
+        saveButton.BackColor <- blueColor
+        saveButton.ForeColor <- Color.White
+        saveButton.FlatStyle <- FlatStyle.Flat
+        saveButton.FlatAppearance.BorderSize <- 0
+        saveButton.Font <- new Font("Segoe UI", 9.0F, FontStyle.Bold)
+        addForm.Controls.Add(saveButton)
+
+        let cancelButton = new Button()
+        cancelButton.Text <- "Cancel"
+        cancelButton.Size <- Size(112, 42)
+        cancelButton.Location <- Point(376, 570)
+        cancelButton.BackColor <- Color.White
+        cancelButton.ForeColor <- darkTextColor
+        cancelButton.FlatStyle <- FlatStyle.Flat
+        cancelButton.FlatAppearance.BorderColor <- borderColor
+        cancelButton.FlatAppearance.BorderSize <- 1
+        cancelButton.Font <- new Font("Segoe UI", 9.0F, FontStyle.Bold)
+        addForm.Controls.Add(cancelButton)
+        addForm.CancelButton <- cancelButton
+
+        saveButton.Click.Add(fun _ ->
+            let newContact =
+                { FullName = fullNameBox.Text.Trim()
+                  PhoneNumber = phoneBox.Text.Trim()
+                  EmailAddress = emailBox.Text.Trim()
+                  PhysicalAddress = addressBox.Text.Trim() }
+
+            if String.IsNullOrWhiteSpace(newContact.FullName)
+               || String.IsNullOrWhiteSpace(newContact.PhoneNumber)
+               || String.IsNullOrWhiteSpace(newContact.EmailAddress)
+               || String.IsNullOrWhiteSpace(newContact.PhysicalAddress) then
+                MessageBox.Show(
+                    "All fields are required. Please complete each field before saving.",
+                    "Missing Contact Information",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning
+                )
+                |> ignore
+            else
+                contacts <- contacts @ [ newContact ]
+                searchBox.Clear()
+                nameOption.Checked <- true
+                refreshContacts ()
+                addForm.Close())
+
+        cancelButton.Click.Add(fun _ -> addForm.Close())
+        addForm.AcceptButton <- saveButton
+        addForm.ShowDialog(form) |> ignore
+
+    addButton.Click.Add(fun _ -> showAddContactForm ())
     refreshContacts ()
     Application.Run(form)
     0
