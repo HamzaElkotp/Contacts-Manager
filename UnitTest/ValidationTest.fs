@@ -33,6 +33,7 @@ let runValidationTest () =
    check "Null name fails" (Result.isError (validateName null))
    check "Too short (1 char) fails" (Result.isError (validateName "A"))
    check "Too long (>20 chars) fails" (Result.isError (validateName (String.replicate 21 "a")))
+
    printfn "\n=== 2. Phone Validation Tests ==="
    check "Valid phone (11 digits)" (validatePhone "01099998888" phoneSource = Ok "01099998888")
    check "Valid phone (7 digits min)" (validatePhone "0101234" emptySource = Ok "0101234")
@@ -43,6 +44,7 @@ let runValidationTest () =
    check "Too long (>15 digits) fails" (Result.isError (validatePhone "1234567890123456" emptySource))
    check "Contains letters fails" (Result.isError (validatePhone "01012ABC678" emptySource))
    check "Duplicate phone fails" (Result.isError (validatePhone "01012345678" phoneSource))
+
    printfn "\n=== 3. Email Validation Tests ==="
    check "Valid Gmail" (validateEmail "ahmed@gmail.com" = Ok (Some "ahmed@gmail.com"))
    check "Valid Outlook (case-insensitive)" (validateEmail "Ahmed@OUTLOOK.COM" = Ok (Some "Ahmed@OUTLOOK.COM"))
@@ -54,6 +56,7 @@ let runValidationTest () =
    check "Missing username fails" (Result.isError (validateEmail "@gmail.com"))
    check "Missing @ fails" (Result.isError (validateEmail "ahmed.com"))
    check "Unsupported domain fails" (Result.isError (validateEmail "john@yahoo.com"))
+   
    printfn "\n=== 4. Full Contact Validation Tests ==="
    let validData : ContactData = {
       Name = "  Sara  "

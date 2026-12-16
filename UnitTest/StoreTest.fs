@@ -6,7 +6,8 @@ open StoreContoller.Persistence
 open Utils.PrintError
 
 
-let runStoreTest (filePath:string) = 
+let runStoreTest () = 
+    let filePath: string = "contacts-store-test.json"
     let mutable store: ContactStore = readFromFile filePath
     let mutable  updatedStore: ContactStore = store
 
@@ -23,12 +24,12 @@ let runStoreTest (filePath:string) =
 
     // 1. Add Alice (FIX: @gmail.com instead of @example.com)
     updatedStore
-    |> addContact {Name = "Alice"; PhoneNumber = "01011112222"; Email = Some "alice@example.com" }
+    |> addContact {Name = "Alice"; PhoneNumber = "01011112222"; Email = Some "alice@gmail.com" }
     |> apply "New Contact Added (Alice)"
 
     // 2. Add Bob (FIX: @outlook.com instead of @example.com)
     updatedStore
-    |> addContact { Name = "Bob"; PhoneNumber = "01033334444"; Email = Some "bob@example.com" }
+    |> addContact { Name = "Bob"; PhoneNumber = "01033334444"; Email = Some "bob@outlook.com" }
     |> apply "New Contact Added (Bob)"
 
     // 3. Replace Bob -> Robert (FIX: pass ContactData directly; no findContact or Id needed)

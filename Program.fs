@@ -7,5 +7,5 @@ let main _ =
    let filePath: string = "contacts.json"
    printfn "Hello from F#"
    runValidationTest ()
-   // runStoreTest (filePath) |> ignore
+   // runStoreTest () |> ignore
    0
