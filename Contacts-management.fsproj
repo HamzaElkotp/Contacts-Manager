@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -7,6 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Domain.fs" />
+    <Compile Include="Utils\PrintError.fs" />
+    <Compile Include="Validation\ContactValidation.fs" />
+    <Compile Include="StoreController\Persistence.fs" />
+    <Compile Include="StoreController\Store.fs" />
+    <Compile Include="UnitTest\StoreTest.fs" />
+    <Compile Include="UnitTest\ValidationTest.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
