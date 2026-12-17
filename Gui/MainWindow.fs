@@ -18,7 +18,7 @@ let create (initialState: AppState) : Form =
     let form = new Form()
     form.Text <- "Contact Manager"
     form.ClientSize <- Size(1200, 780)
-    form.MinimumSize <- Size(1000, 680)
+    form.MinimumSize <- Size(1040, 680)
     form.StartPosition <- FormStartPosition.CenterScreen
     form.BackColor <- Colors.background
     form.Font <- Fonts.body
@@ -54,6 +54,9 @@ let create (initialState: AppState) : Form =
 
     let showError (title: string) (message: string) =
         MessageBox.Show(form, message, title, MessageBoxButtons.OK, MessageBoxIcon.Error) |> ignore
+
+    let showInfo (title: string) (message: string) (icon: MessageBoxIcon) =
+        MessageBox.Show(form, message, title, MessageBoxButtons.OK, icon) |> ignore
 
     let toggleFavoriteWithConfirm (owner: IWin32Window) (contact: Contact) : Result<Contact, string> =
         let confirmed =
@@ -156,13 +159,59 @@ let create (initialState: AppState) : Form =
             | Error err -> showError title (formatError err)
         | _ -> ()
 
+    let handleImport () =
+        if currentState.ActiveTab <> TrashTab then
+            use dialog = new OpenFileDialog()
+            dialog.Title <-
+                if currentState.ActiveTab = FavoritesTab then "Import Contacts to Favorites (JSON)"
+                else "Import Contacts (JSON)"
+            dialog.Filter <- "JSON files (*.json)|*.json"
+
+            if dialog.ShowDialog(form) = DialogResult.OK then
+                match importFromFile dialog.FileName currentState with
+                | Ok (nextState, summary) ->
+                    currentState <- nextState
+                    render ()
+                    let icon =
+                        if summary.SkippedCount > 0 then MessageBoxIcon.Warning
+                        else MessageBoxIcon.Information
+                    showInfo "Import Summary" (formatImportSummary summary) icon
+                | Error err -> showError "Import Error" (formatError err)
+
+    let handleExport () =
+        if tabCount currentState > 0 then
+            let title, defaultName =
+                match currentState.ActiveTab with
+                | AllTab -> "Export All Contacts", "contacts"
+                | FavoritesTab -> "Export Favorite Contacts", "favorite-contacts"
+                | TrashTab -> "Export Trashed Contacts", "trashed-contacts"
+
+            use dialog = new SaveFileDialog()
+            dialog.Title <- title
+            dialog.Filter <- "JSON files (*.json)|*.json|CSV files (*.csv)|*.csv"
+            dialog.DefaultExt <- "json"
+            dialog.AddExtension <- true
+            dialog.FileName <- defaultName
+
+            if dialog.ShowDialog(form) = DialogResult.OK then
+                match exportActiveTab dialog.FileName currentState with
+                | Ok count ->
+                    showInfo "Export Complete" (sprintf "Exported %d contact(s) to:\n%s" count dialog.FileName) MessageBoxIcon.Information
+                | Error err -> showError "Export Error" (formatError err)
+
     let toggleTheme () =
         setMode (nextMode (currentMode ()))
         saveCurrentMode ()
         applyThemeAll ()
 
     let header = Header.create toggleTheme
-    let tabBar = TabBar.create (fun tab -> applyMsg (SetTab tab) |> ignore) handleUnfavoriteAll handleDeleteAllOrEmpty
+    let tabBar =
+        TabBar.create
+            (fun tab -> applyMsg (SetTab tab) |> ignore)
+            handleImport
+            handleExport
+            handleUnfavoriteAll
+            handleDeleteAllOrEmpty
     let toolbar =
         Toolbar.create
             (fun query -> applyMsg (SetQuery query) |> ignore)
