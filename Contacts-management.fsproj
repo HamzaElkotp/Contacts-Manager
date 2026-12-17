@@ -19,6 +19,7 @@
     <Compile Include="Gui\Header.fs" />
     <Compile Include="Gui\Toolbar.fs" />
     <Compile Include="Gui\ContactsGrid.fs" />
+    <Compile Include="Gui\ContactForm.fs" />
     <Compile Include="UnitTest\StoreTest.fs" />
     <Compile Include="UnitTest\ValidationTest.fs" />
     <Compile Include="Contact.fs" />
