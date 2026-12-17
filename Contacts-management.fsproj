@@ -24,9 +24,6 @@
     <Compile Include="Gui\MainWindow.fs" />
     <Compile Include="UnitTest\StoreTest.fs" />
     <Compile Include="UnitTest\ValidationTest.fs" />
-    <Compile Include="Contact.fs" />
-    <Compile Include="ContactOperations.fs" />
-    <Compile Include="ContactStorage.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
