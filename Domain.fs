@@ -33,3 +33,4 @@ type JsonSource =
 type StoreError =
     | NotFound of LookupKey
     | ValidationErrors of string list
+    | PersistenceError of string
