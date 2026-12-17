@@ -8,11 +8,16 @@ open Gui.Controls
 
 type ContactsGridView = {
     Control: Control
-    Render: Contact array -> int -> unit
+    Render: ContactTab -> Contact array -> int -> unit
     ApplyTheme: unit -> unit
 }
 
-let private applyGridColors (grid: DataGridView) (actionColumn: DataGridViewButtonColumn) : unit =
+let private applyGridColors
+    (grid: DataGridView)
+    (favoriteColumn: DataGridViewButtonColumn)
+    (actionColumn: DataGridViewButtonColumn)
+    : unit =
+
     grid.BackgroundColor <- Colors.surface
     grid.GridColor <- Colors.border
     grid.ColumnHeadersDefaultCellStyle.BackColor <- Colors.headerSurface
@@ -24,6 +29,8 @@ let private applyGridColors (grid: DataGridView) (actionColumn: DataGridViewButt
     grid.DefaultCellStyle.SelectionForeColor <- Colors.darkText
     grid.RowsDefaultCellStyle.BackColor <- Colors.surface
     grid.AlternatingRowsDefaultCellStyle.BackColor <- Colors.alternateRow
+    favoriteColumn.DefaultCellStyle.ForeColor <- Colors.primary
+    favoriteColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
     actionColumn.DefaultCellStyle.ForeColor <- Colors.primary
     actionColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
     grid.Invalidate()
@@ -49,7 +56,7 @@ let private styleGrid (grid: DataGridView) : unit =
     grid.DefaultCellStyle.Font <- Fonts.small
     grid.DefaultCellStyle.Padding <- Padding(8, 0, 8, 0)
 
-let create (onSelect: string -> unit) : ContactsGridView =
+let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : ContactsGridView =
     let root = new TableLayoutPanel()
     root.Dock <- DockStyle.Fill
     root.ColumnCount <- 1
@@ -70,6 +77,15 @@ let create (onSelect: string -> unit) : ContactsGridView =
     grid.Columns.Add("EmailAddress", "Email Address") |> ignore
     grid.Columns.Add("Address", "Physical Address") |> ignore
 
+    let favoriteColumn = new DataGridViewButtonColumn()
+    favoriteColumn.Name <- "Favorite"
+    favoriteColumn.HeaderText <- "Favorite"
+    favoriteColumn.UseColumnTextForButtonValue <- false
+    favoriteColumn.FlatStyle <- FlatStyle.Flat
+    favoriteColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
+    favoriteColumn.FillWeight <- 65.0F
+    grid.Columns.Add(favoriteColumn) |> ignore
+
     let actionColumn = new DataGridViewButtonColumn()
     actionColumn.Name <- "Action"
     actionColumn.HeaderText <- "Action"
@@ -77,9 +93,9 @@ let create (onSelect: string -> unit) : ContactsGridView =
     actionColumn.UseColumnTextForButtonValue <- true
     actionColumn.FlatStyle <- FlatStyle.Flat
     actionColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
-    actionColumn.FillWeight <- 75.0F
+    actionColumn.FillWeight <- 70.0F
     grid.Columns.Add(actionColumn) |> ignore
-    applyGridColors grid actionColumn
+    applyGridColors grid favoriteColumn actionColumn
 
     for column in grid.Columns do
         column.SortMode <- DataGridViewColumnSortMode.NotSortable
@@ -91,13 +107,13 @@ let create (onSelect: string -> unit) : ContactsGridView =
 
     let emptyTitle = makeLabel Fonts.heading Colors.darkText "No contacts yet"
     emptyTitle.AutoSize <- false
-    emptyTitle.Size <- Size(540, 42)
+    emptyTitle.Size <- Size(560, 42)
     emptyTitle.TextAlign <- ContentAlignment.MiddleCenter
     emptyOverlay.Controls.Add(emptyTitle)
 
     let emptySubtitle = makeLabel Fonts.body Colors.mutedText ""
     emptySubtitle.AutoSize <- false
-    emptySubtitle.Size <- Size(540, 32)
+    emptySubtitle.Size <- Size(560, 32)
     emptySubtitle.TextAlign <- ContentAlignment.MiddleCenter
     emptyOverlay.Controls.Add(emptySubtitle)
 
@@ -117,42 +133,56 @@ let create (onSelect: string -> unit) : ContactsGridView =
     summaryLabel.TextAlign <- ContentAlignment.MiddleLeft
     root.Controls.Add(summaryLabel, 0, 1)
 
-    let tryOpenRow (rowIndex: int) =
+    let tryRowId (rowIndex: int) : string option =
         if rowIndex >= 0 && rowIndex < grid.Rows.Count then
             match grid.Rows.[rowIndex].Tag with
-            | :? string as contactId -> onSelect contactId
-            | _ -> ()
+            | :? string as contactId -> Some contactId
+            | _ -> None
+        else
+            None
 
     grid.CellContentClick.Add(fun e ->
-        if e.ColumnIndex = actionColumn.Index then
-            tryOpenRow e.RowIndex)
+        match tryRowId e.RowIndex with
+        | Some contactId when e.ColumnIndex = actionColumn.Index -> onSelect contactId
+        | Some contactId when e.ColumnIndex = favoriteColumn.Index -> onToggleFavorite contactId
+        | _ -> ())
 
     grid.CellDoubleClick.Add(fun e ->
-        if e.ColumnIndex <> actionColumn.Index then
-            tryOpenRow e.RowIndex)
+        if e.ColumnIndex <> actionColumn.Index && e.ColumnIndex <> favoriteColumn.Index then
+            tryRowId e.RowIndex |> Option.iter onSelect)
 
-    let render (visibleContacts: Contact array) (totalCount: int) =
+    let render (activeTab: ContactTab) (visibleContacts: Contact array) (tabTotal: int) =
         grid.SuspendLayout()
         try
             grid.Rows.Clear()
             for contact in visibleContacts do
                 let emailText = displayOptional "—" contact.Email
                 let addressText = displayOptional "—" contact.PhysicalAddress
+                let favLabel =
+                    match activeTab with
+                    | FavoritesTab -> "Unfavorite"
+                    | AllTab -> if contact.IsFavorite then "★ Favorite" else "☆ Favorite"
+
                 let rowIndex =
-                    grid.Rows.Add(contact.Name, contact.PhoneNumber, emailText, addressText, "View Details")
+                    grid.Rows.Add(contact.Name, contact.PhoneNumber, emailText, addressText, favLabel, "View Details")
                 grid.Rows.[rowIndex].Tag <- contact.Id
             grid.ClearSelection()
         finally
             grid.ResumeLayout()
 
         let shown = visibleContacts.Length
-        let noun = if totalCount = 1 then "contact" else "contacts"
-        summaryLabel.Text <- sprintf "Showing %d of %d %s" shown totalCount noun
+        let noun = if tabTotal = 1 then "contact" else "contacts"
+        summaryLabel.Text <- sprintf "Showing %d of %d %s" shown tabTotal noun
 
         if shown = 0 then
-            if totalCount = 0 then
-                emptyTitle.Text <- "No contacts yet"
-                emptySubtitle.Text <- "Click \"+  Add New Contact\" to add your first contact."
+            if tabTotal = 0 then
+                match activeTab with
+                | AllTab ->
+                    emptyTitle.Text <- "No contacts yet"
+                    emptySubtitle.Text <- "Click \"+  Add New Contact\" to add your first contact."
+                | FavoritesTab ->
+                    emptyTitle.Text <- "No favorite contacts yet"
+                    emptySubtitle.Text <- "Click \"☆ Favorite\" on a contact to add it to Favorites."
             else
                 emptyTitle.Text <- "No matching contacts"
                 emptySubtitle.Text <- "Try searching with a different name, phone, or email."
@@ -166,7 +196,7 @@ let create (onSelect: string -> unit) : ContactsGridView =
     let applyTheme () =
         root.BackColor <- Colors.background
         applyCardStyle surfacePanel
-        applyGridColors grid actionColumn
+        applyGridColors grid favoriteColumn actionColumn
         emptyOverlay.BackColor <- Colors.surface
         emptyTitle.ForeColor <- Colors.darkText
         emptySubtitle.ForeColor <- Colors.mutedText

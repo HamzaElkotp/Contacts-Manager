@@ -7,6 +7,7 @@ open Microsoft.Win32
 open Domain
 open App.ContactService
 open Gui.Theme
+open Gui.Controls
 
 let private toFormErrors (err: StoreError) : string list =
     match err with
@@ -16,8 +17,8 @@ let private toFormErrors (err: StoreError) : string list =
 let create (initialState: AppState) : Form =
     let form = new Form()
     form.Text <- "Contact Manager"
-    form.ClientSize <- Size(1200, 750)
-    form.MinimumSize <- Size(1000, 650)
+    form.ClientSize <- Size(1200, 780)
+    form.MinimumSize <- Size(1000, 680)
     form.StartPosition <- FormStartPosition.CenterScreen
     form.BackColor <- Colors.background
     form.Font <- Fonts.body
@@ -25,11 +26,12 @@ let create (initialState: AppState) : Form =
 
     let page = new TableLayoutPanel()
     page.Dock <- DockStyle.Fill
-    page.Padding <- Padding(26, 26, 26, 16)
+    page.Padding <- Padding(26, 24, 26, 16)
     page.ColumnCount <- 1
-    page.RowCount <- 3
+    page.RowCount <- 4
     page.BackColor <- Colors.background
     page.RowStyles.Add(RowStyle(SizeType.Absolute, 96.0F)) |> ignore
+    page.RowStyles.Add(RowStyle(SizeType.Absolute, 48.0F)) |> ignore
     page.RowStyles.Add(RowStyle(SizeType.Absolute, 88.0F)) |> ignore
     page.RowStyles.Add(RowStyle(SizeType.Percent, 100.0F)) |> ignore
     form.Controls.Add(page)
@@ -49,6 +51,23 @@ let create (initialState: AppState) : Form =
 
     let submitForForm (msg: Msg) : Result<AppState, string list> =
         applyMsg msg |> Result.mapError toFormErrors
+
+    let toggleFavoriteWithConfirm (owner: IWin32Window) (contact: Contact) : Result<Contact, string> =
+        let confirmed =
+            if contact.IsFavorite then
+                confirmAction owner "Unfavorite Contact" (sprintf "Remove %s from favorites?" contact.Name)
+            else
+                true
+
+        if not confirmed then
+            Error ""
+        else
+            match applyMsg (ToggleFavorite contact.Id) with
+            | Error err -> Error (formatError err)
+            | Ok nextState ->
+                match tryFindById contact.Id nextState with
+                | Some updated -> Ok updated
+                | None -> Error (formatError (NotFound (Id contact.Id)))
 
     let openAddDialog () =
         let created =
@@ -74,8 +93,27 @@ let create (initialState: AppState) : Form =
                 |> Result.map ignore
                 |> Result.mapError formatError
 
-            ContactDetails.showDialog form contact openEditDialog handleDelete
+            ContactDetails.showDialog form contact openEditDialog toggleFavoriteWithConfirm handleDelete
         | None -> ()
+
+    let handleGridFavorite (contactId: string) =
+        match tryFindById contactId currentState with
+        | Some contact ->
+            match toggleFavoriteWithConfirm form contact with
+            | Ok _ -> ()
+            | Error msg when msg <> "" ->
+                MessageBox.Show(form, msg, "Favorite Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                |> ignore
+            | Error _ -> ()
+        | None -> ()
+
+    let handleUnfavoriteAll () =
+        if confirmAction form "Unfavorite All Contacts" "Are you sure you want to remove all contacts from favorites?" then
+            match applyMsg UnfavoriteAll with
+            | Ok _ -> ()
+            | Error err ->
+                MessageBox.Show(form, formatError err, "Favorite Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                |> ignore
 
     let toggleTheme () =
         setMode (nextMode (currentMode ()))
@@ -83,18 +121,20 @@ let create (initialState: AppState) : Form =
         applyThemeAll ()
 
     let header = Header.create toggleTheme
+    let tabBar = TabBar.create (fun tab -> applyMsg (SetTab tab) |> ignore) handleUnfavoriteAll
     let toolbar =
         Toolbar.create
             (fun query -> applyMsg (SetQuery query) |> ignore)
             (fun order -> applyMsg (SetSort order) |> ignore)
             openAddDialog
-    let grid = ContactsGrid.create openDetailsDialog
+    let grid = ContactsGrid.create openDetailsDialog handleGridFavorite
 
     applyThemeAll <- fun () ->
         form.BackColor <- Colors.background
         page.BackColor <- Colors.background
         applyWindowTheme form
         header.ApplyTheme ()
+        tabBar.ApplyTheme ()
         toolbar.ApplyTheme ()
         grid.ApplyTheme ()
 
@@ -112,11 +152,13 @@ let create (initialState: AppState) : Form =
     resetSearch <- toolbar.ResetSearch
     render <- fun () ->
         header.Render (totalCount currentState)
-        grid.Render (visibleContacts currentState) (totalCount currentState)
+        tabBar.Render currentState.ActiveTab (totalCount currentState) (favoriteCount currentState)
+        grid.Render currentState.ActiveTab (visibleContacts currentState) (tabCount currentState)
 
     page.Controls.Add(header.Control, 0, 0)
-    page.Controls.Add(toolbar.Control, 0, 1)
-    page.Controls.Add(grid.Control, 0, 2)
+    page.Controls.Add(tabBar.Control, 0, 1)
+    page.Controls.Add(toolbar.Control, 0, 2)
+    page.Controls.Add(grid.Control, 0, 3)
 
     render ()
     form
