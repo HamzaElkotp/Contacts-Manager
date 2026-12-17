@@ -22,6 +22,7 @@ let runValidationTest () =
       PhoneNumber = "01012345678"
       Email = Some "existing@gmail.com"
       PhysicalAddress = None
+      IsFavorite = false
    }
    let phoneSource = Set.ofList [ existingContact.PhoneNumber ]
    let emptySource = Set.empty

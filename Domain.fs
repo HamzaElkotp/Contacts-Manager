@@ -6,6 +6,7 @@ type Contact = {
     PhoneNumber: string
     Email: string option
     PhysicalAddress: string option
+    IsFavorite: bool
 }
 
 type ContactData = {
@@ -36,6 +37,10 @@ type SortOrder =
     | NewestFirst
     | NameAsc
     | NameDesc
+
+type ContactTab =
+    | AllTab
+    | FavoritesTab
 
 type JsonSource = 
     | FromArray of Contact array

@@ -32,6 +32,7 @@ let addContact (data: ContactData) (store: ContactStore) : Result<ContactStore, 
          PhoneNumber = validData.PhoneNumber
          Email = validData.Email
          PhysicalAddress = validData.PhysicalAddress
+         IsFavorite = false
       }
       Ok {
          ById = Map.add contact.Id contact store.ById
@@ -49,6 +50,14 @@ let deleteContact (key: LookupKey) (store: ContactStore) :  Result<ContactStore,
          Items = store.Items |> Array.filter (fun c -> c.Id <> target.Id)
       }
 
+let private replaceInStore (old: Contact) (updated: Contact) (store: ContactStore) : ContactStore =
+   let otherPhones: Map<string,Contact> = Map.remove old.PhoneNumber store.ByPhone
+   {
+      ById = Map.add updated.Id updated store.ById
+      ByPhone = Map.add updated.PhoneNumber updated otherPhones
+      Items = store.Items |> Array.map (fun c -> if c.Id = old.Id then updated else c)
+   }
+
 let replaceContact (key: LookupKey) (updatedData: ContactData) (store: ContactStore) : Result<ContactStore, StoreError> =
    match findContact key store with
    | Error (err: StoreError) -> Error err
@@ -64,19 +73,24 @@ let replaceContact (key: LookupKey) (updatedData: ContactData) (store: ContactSt
             PhoneNumber = validData.PhoneNumber
             Email = validData.Email
             PhysicalAddress = validData.PhysicalAddress
+            IsFavorite = old.IsFavorite
          }
+         Ok (replaceInStore old updated store)
 
-         Ok {
-            ById =
-               store.ById
-               |> Map.add updated.Id updated
-            ByPhone =
-               otherPhones
-               |> Map.add updated.PhoneNumber updated
-            Items =
-               store.Items
-               |> Array.map (fun c -> if c.Id = old.Id then updated else c)
-         }
+let setFavorite (key: LookupKey) (isFavorite: bool) (store: ContactStore) : Result<ContactStore, StoreError> =
+   match findContact key store with
+   | Error err -> Error err
+   | Ok old -> Ok (replaceInStore old { old with IsFavorite = isFavorite } store)
+
+let toggleFavorite (key: LookupKey) (store: ContactStore) : Result<ContactStore, StoreError> =
+   match findContact key store with
+   | Error err -> Error err
+   | Ok old -> Ok (replaceInStore old { old with IsFavorite = not old.IsFavorite } store)
+
+let unfavoriteAll (store: ContactStore) : ContactStore =
+   store.Items
+   |> Array.map (fun c -> { c with IsFavorite = false })
+   |> Persistence.buildStore
 
 let private cleanQuery (text: string) : string =
    if isNull text then "" else text.Trim()

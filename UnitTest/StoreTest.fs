@@ -74,10 +74,11 @@ let runStoreTest () =
     | Error (PersistenceError _) -> printfn "[PASS] Duplicate phones in file return PersistenceError"
     | _ -> printfn "[FAIL] Duplicate phones in file return PersistenceError"
 
-    // 8. Old files without PhysicalAddress still load (field becomes None)
+    // 8. Old files without PhysicalAddress/IsFavorite still load with defaults
     match fromJson """[ { "Id": "1", "Name": "Old", "PhoneNumber": "0101234567", "Email": null } ]""" with
-    | Ok s when s.Items.[0].PhysicalAddress = None -> printfn "[PASS] Missing PhysicalAddress loads as None"
-    | _ -> printfn "[FAIL] Missing PhysicalAddress loads as None"
+    | Ok s when s.Items.[0].PhysicalAddress = None && not s.Items.[0].IsFavorite ->
+        printfn "[PASS] Missing optional fields load with defaults"
+    | _ -> printfn "[FAIL] Missing optional fields load with defaults"
 
     // 9. Search contacts by name and phone
     let checkSearch label cond =
@@ -106,3 +107,16 @@ let runStoreTest () =
     checkSearch "Sort NewestFirst reverses order" (namesOf (sortContacts NewestFirst withExtra.Items) = [| "adam"; "Zara"; "Robert" |])
     checkSearch "Sort NameAsc sorts A-Z case-insensitively" (namesOf (sortContacts NameAsc withExtra.Items) = [| "adam"; "Robert"; "Zara" |])
     checkSearch "Sort NameDesc sorts Z-A case-insensitively" (namesOf (sortContacts NameDesc withExtra.Items) = [| "Zara"; "Robert"; "adam" |])
+
+    // 11. Favorites support
+    let robertId = withExtra.Items.[0].Id
+    match toggleFavorite (Id robertId) withExtra with
+    | Ok favStore ->
+        checkSearch "toggleFavorite marks contact as favorite" favStore.ById.[robertId].IsFavorite
+        match replaceContact (Id robertId) { Name = "Bobby"; PhoneNumber = "01099998888"; Email = Some "robert@gmail.com"; PhysicalAddress = Some "Dokki, Giza" } favStore with
+        | Ok editedFav ->
+            checkSearch "replaceContact preserves IsFavorite=true" editedFav.ById.[robertId].IsFavorite
+            let cleared = unfavoriteAll editedFav
+            checkSearch "unfavoriteAll clears all favorites" (cleared.Items |> Array.forall (fun c -> not c.IsFavorite))
+        | Error _ -> checkSearch "replaceContact preserves IsFavorite=true" false
+    | Error _ -> checkSearch "toggleFavorite marks contact as favorite" false
