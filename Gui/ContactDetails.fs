@@ -1,26 +1,27 @@
 module Gui.ContactDetails
 
+open System
 open System.Drawing
 open System.Windows.Forms
 open Domain
+open StoreController
 open Gui.Theme
 open Gui.Controls
 
-let showDialog
-    (owner: IWin32Window)
-    (initialContact: Contact)
-    (onEdit: IWin32Window -> Contact -> Contact option)
-    (onToggleFavorite: IWin32Window -> Contact -> Result<Contact, string>)
-    (onDelete: Contact -> Result<unit, string>)
-    : unit =
+type private DetailsFrame = {
+    Dialog: Form
+    SetContact: Contact -> unit
+    SetCaption: string -> unit
+}
 
-    use dialog = makeDialog "Contact Details" (Size(720, 660))
+let private buildDetailsFrame (titleText: string) (headingText: string) (initialContact: Contact) : DetailsFrame =
+    let dialog = makeDialog titleText (Size(720, 660))
 
     let backButton = makeButton Secondary "‹  Back to Contacts" (Size(170, 38))
     backButton.Location <- Point(30, 24)
     dialog.Controls.Add(backButton)
 
-    let pageTitle = makeLabel Fonts.heading Colors.darkText "Contact Details"
+    let pageTitle = makeLabel Fonts.heading Colors.darkText headingText
     pageTitle.Location <- Point(30, 82)
     dialog.Controls.Add(pageTitle)
 
@@ -62,6 +63,33 @@ let showDialog
     addressRow.Location <- Point(24, 146)
     infoCard.Controls.Add(addressRow)
 
+    backButton.Click.Add(fun _ -> dialog.Close())
+    dialog.CancelButton <- backButton
+
+    let setContact (contact: Contact) =
+        avatar.Text <- contactInitials contact.Name
+        nameLabel.Text <- contact.Name
+        phoneValue.Text <- contact.PhoneNumber
+        emailValue.Text <- displayOptional "—" contact.Email
+        addressValue.Text <- displayOptional "—" contact.PhysicalAddress
+
+    setContact initialContact
+
+    { Dialog = dialog
+      SetContact = setContact
+      SetCaption = fun text -> profileCaption.Text <- text }
+
+let showDialog
+    (owner: IWin32Window)
+    (initialContact: Contact)
+    (onEdit: IWin32Window -> Contact -> Contact option)
+    (onToggleFavorite: IWin32Window -> Contact -> Result<Contact, string>)
+    (onDelete: Contact -> Result<unit, string>)
+    : unit =
+
+    let frame = buildDetailsFrame "Contact Details" "Contact Details" initialContact
+    use dialog = frame.Dialog
+
     let favoriteButton = makeButton Secondary "" (Size(188, 42))
     favoriteButton.Location <- Point(30, 578)
     dialog.Controls.Add(favoriteButton)
@@ -78,11 +106,7 @@ let showDialog
 
     let renderContact (contact: Contact) =
         currentContact <- contact
-        avatar.Text <- contactInitials contact.Name
-        nameLabel.Text <- contact.Name
-        phoneValue.Text <- contact.PhoneNumber
-        emailValue.Text <- displayOptional "—" contact.Email
-        addressValue.Text <- displayOptional "—" contact.PhysicalAddress
+        frame.SetContact contact
         favoriteButton.Text <-
             if contact.IsFavorite then "★  Unfavorite"
             else "☆  Add to Favorites"
@@ -115,6 +139,31 @@ let showDialog
                     MessageBoxIcon.Error)
                 |> ignore)
 
-    backButton.Click.Add(fun _ -> dialog.Close())
-    dialog.CancelButton <- backButton
+    dialog.ShowDialog(owner) |> ignore
+
+let showTrashedDialog
+    (owner: IWin32Window)
+    (trashed: TrashedContact)
+    (onRestore: IWin32Window -> Contact -> Result<unit, string>)
+    : unit =
+
+    let frame = buildDetailsFrame "Trashed Contact" "Trashed Contact" trashed.Contact
+    use dialog = frame.Dialog
+
+    let daysLeft = Persistence.daysRemainingInTrash DateTimeOffset.UtcNow trashed
+    let dayNoun = if daysLeft = 1 then "DAY" else "DAYS"
+    frame.SetCaption (sprintf "IN TRASH · %d %s LEFT" daysLeft dayNoun)
+
+    let restoreButton = makeButton Primary "Restore Contact" (Size(172, 42))
+    restoreButton.Location <- Point(518, 578)
+    dialog.Controls.Add(restoreButton)
+
+    restoreButton.Click.Add(fun _ ->
+        match onRestore dialog trashed.Contact with
+        | Ok () -> dialog.Close()
+        | Error message when message <> "" ->
+            MessageBox.Show(dialog, message, "Restore Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            |> ignore
+        | Error _ -> ())
+
     dialog.ShowDialog(owner) |> ignore
