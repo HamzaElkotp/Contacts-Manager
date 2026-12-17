@@ -50,6 +50,17 @@ type TrashedContact = {
     DeletedAt: DateTimeOffset
 }
 
+type ImportEntry = {
+    Data: ContactData
+    IsFavorite: bool
+}
+
+type ImportSummary = {
+    ImportedCount: int
+    SkippedCount: int
+    Errors: string list
+}
+
 type JsonSource = 
     | FromArray of Contact array
     | FromIdMap of Map<string, Contact>

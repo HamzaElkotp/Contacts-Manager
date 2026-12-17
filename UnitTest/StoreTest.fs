@@ -143,3 +143,22 @@ let runStoreTest () =
         checkSearch "restoreContact restores contact with original ID" (Map.containsKey sampleC.Id restored.ById)
         checkSearch "restoreContact rejects duplicate phone" (Result.isError (restoreContact sampleC restored))
     | Error _ -> checkSearch "restoreContact restores contact with original ID" false
+
+    // 13. CSV formatting and JSON import parsing
+    let csvContact =
+        { Id = "id-1"
+          Name = "Ali, \"Jr\""
+          PhoneNumber = "01012345678"
+          Email = Some "ali@gmail.com"
+          PhysicalAddress = Some "Line1\nLine2"
+          IsFavorite = true }
+    let csv = toCsv [| csvContact |]
+    checkSearch "toCsv escapes commas, quotes, and newlines" (csv.Contains("\"Ali, \"\"Jr\"\"\"") && csv.Contains("\"Line1\nLine2\"") && csv.Contains(",true"))
+
+    let importJson =
+        """[ { "Id": "old-id-ignored", "Name": "Nour", "PhoneNumber": "01122334455", "Email": null, "PhysicalAddress": "Cairo", "IsFavorite": true },
+             { "Name": "Hana", "PhoneNumber": "01122334466", "Email": null } ]"""
+    match importEntriesFromJson importJson with
+    | Ok entries ->
+        checkSearch "importEntriesFromJson reads entries even if Id is ignored/missing" (entries.Length = 2 && entries.[0].Data.Name = "Nour" && entries.[0].IsFavorite && entries.[1].Data.Name = "Hana")
+    | Error _ -> checkSearch "importEntriesFromJson reads entries even if Id is ignored/missing" false

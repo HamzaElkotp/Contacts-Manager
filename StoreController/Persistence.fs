@@ -2,6 +2,7 @@ module StoreController.Persistence
 
 open System
 open System.IO
+open System.Text
 open System.Text.Json
 open Domain
 
@@ -122,3 +123,65 @@ let readTrashFromFile (filePath: string) : Result<TrashedContact array, StoreErr
 
 let writeTrashToFile (filePath: string) (items: TrashedContact array) : Result<unit, StoreError> =
     trashToJson items |> writeTextAtomic filePath
+
+let private escapeCsv (value: string) : string =
+    let safe = if isNull value then "" else value
+    if safe.IndexOfAny([| ','; '"'; '\r'; '\n' |]) >= 0 then
+        "\"" + safe.Replace("\"", "\"\"") + "\""
+    else
+        safe
+
+let toCsv (contacts: Contact array) : string =
+    let sb = StringBuilder()
+    sb.AppendLine("Id,Name,PhoneNumber,Email,PhysicalAddress,IsFavorite") |> ignore
+    for c in contacts do
+        let email = c.Email |> Option.defaultValue ""
+        let address = c.PhysicalAddress |> Option.defaultValue ""
+        let fav = if c.IsFavorite then "true" else "false"
+        sb.AppendLine(
+            String.Join(
+                ",",
+                [| escapeCsv c.Id
+                   escapeCsv c.Name
+                   escapeCsv c.PhoneNumber
+                   escapeCsv email
+                   escapeCsv address
+                   fav |]))
+        |> ignore
+    sb.ToString()
+
+let exportContactsToFile (filePath: string) (contacts: Contact array) : Result<unit, StoreError> =
+    if Path.GetExtension(filePath).Equals(".csv", StringComparison.OrdinalIgnoreCase) then
+        toCsv contacts |> writeTextAtomic filePath
+    else
+        FromArray contacts |> toJson |> writeTextAtomic filePath
+
+let importEntriesFromJson (json: string) : Result<ImportEntry array, StoreError> =
+    try
+        match JsonSerializer.Deserialize<Contact array>(json, jsonOptions) with
+        | null -> Ok [||]
+        | arr when arr |> Array.exists (fun c -> obj.ReferenceEquals(c, null)) ->
+            Error (PersistenceError "The import file contains an empty contact entry.")
+        | arr ->
+            arr
+            |> Array.map (fun c ->
+                { Data =
+                    { Name = c.Name
+                      PhoneNumber = c.PhoneNumber
+                      Email = c.Email
+                      PhysicalAddress = c.PhysicalAddress }
+                  IsFavorite = c.IsFavorite })
+            |> Ok
+    with :? JsonException as ex ->
+        Error (PersistenceError (sprintf "The import file is not valid JSON: %s" ex.Message))
+
+let readImportFile (filePath: string) : Result<ImportEntry array, StoreError> =
+    try
+        if File.Exists(filePath) then
+            File.ReadAllText(filePath) |> importEntriesFromJson
+        else
+            Error (PersistenceError (sprintf "File not found: %s" filePath))
+    with
+    | :? IOException
+    | :? UnauthorizedAccessException as ex ->
+        Error (PersistenceError (sprintf "Could not read %s: %s" filePath ex.Message))
