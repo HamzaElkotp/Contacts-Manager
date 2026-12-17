@@ -17,6 +17,7 @@
     <Compile Include="Gui\Theme.fs" />
     <Compile Include="Gui\Controls.fs" />
     <Compile Include="Gui\Header.fs" />
+    <Compile Include="Gui\TabBar.fs" />
     <Compile Include="Gui\Toolbar.fs" />
     <Compile Include="Gui\ContactsGrid.fs" />
     <Compile Include="Gui\ContactForm.fs" />
