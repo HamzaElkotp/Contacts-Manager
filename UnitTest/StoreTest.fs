@@ -78,3 +78,14 @@ let runStoreTest () =
     match fromJson """[ { "Id": "1", "Name": "Old", "PhoneNumber": "0101234567", "Email": null } ]""" with
     | Ok s when s.Items.[0].PhysicalAddress = None -> printfn "[PASS] Missing PhysicalAddress loads as None"
     | _ -> printfn "[FAIL] Missing PhysicalAddress loads as None"
+
+    // 9. Search contacts by name and phone
+    let checkSearch label cond =
+        if cond then printfn "[PASS] %s" label else printfn "[FAIL] %s" label
+
+    checkSearch "Search All returns all contacts" ((searchContacts All updatedStore).Length = 1)
+    checkSearch "Search ByName trims and ignores case" ((searchContacts (ByName "  rob  ") updatedStore).Length = 1)
+    checkSearch "Search ByName empty returns all" ((searchContacts (ByName "") updatedStore).Length = 1)
+    checkSearch "Search ByName no match returns empty" ((searchContacts (ByName "nobody") updatedStore).Length = 0)
+    checkSearch "Search ByPhone partial digits matches" ((searchContacts (ByPhone "9999") updatedStore).Length = 1)
+    checkSearch "Search ByPhone null safely returns all" ((searchContacts (ByPhone null) updatedStore).Length = 1)

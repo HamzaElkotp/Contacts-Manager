@@ -1,4 +1,4 @@
-﻿module Domain
+module Domain
 
 type Contact = {
     Id: string
@@ -24,6 +24,11 @@ type ContactStore = {
 type LookupKey = 
     | Id of string
     | Phone of string
+
+type SearchQuery =
+    | All
+    | ByName of string
+    | ByPhone of string
 
 type JsonSource = 
     | FromArray of Contact array

@@ -77,3 +77,17 @@ let replaceContact (key: LookupKey) (updatedData: ContactData) (store: ContactSt
                store.Items
                |> Array.map (fun c -> if c.Id = old.Id then updated else c)
          }
+
+let private cleanQuery (text: string) : string =
+   if isNull text then "" else text.Trim()
+
+let private searchBy (predicate: string -> Contact -> bool) (text: string) (store: ContactStore) : Contact array =
+   let q = cleanQuery text
+   if q = "" then store.Items
+   else store.Items |> Array.filter (predicate q)
+
+let searchContacts (query: SearchQuery) (store: ContactStore) : Contact array =
+   match query with
+   | All -> store.Items
+   | ByName text -> searchBy (fun q c -> c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) text store
+   | ByPhone text -> searchBy (fun q c -> c.PhoneNumber.Contains(q, StringComparison.Ordinal)) text store
