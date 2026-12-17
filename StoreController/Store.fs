@@ -124,6 +124,45 @@ let restoreContact (contact: Contact) (store: ContactStore) : Result<ContactStor
          Items = Array.append store.Items [| restored |]
       }
 
+let importContacts
+    (forceFavorite: bool)
+    (entries: ImportEntry array)
+    (store: ContactStore)
+    : ContactStore * ImportSummary =
+
+    let step (accStore: ContactStore, imported: int, skipped: int, errors: string list) (index: int) (entry: ImportEntry) =
+        let fav = forceFavorite || entry.IsFavorite
+        match addContact entry.Data accStore with
+        | Ok nextStore ->
+            let added = nextStore.Items.[nextStore.Items.Length - 1]
+            let finalStore =
+                if fav && not added.IsFavorite then
+                    replaceInStore added { added with IsFavorite = true } nextStore
+                else
+                    nextStore
+            finalStore, imported + 1, skipped, errors
+        | Error err ->
+            let label =
+                if String.IsNullOrWhiteSpace(entry.Data.Name) then sprintf "Entry #%d" (index + 1)
+                else sprintf "Entry #%d (%s)" (index + 1) (entry.Data.Name.Trim())
+            let detail =
+                match err with
+                | ValidationErrors errs -> String.concat "; " errs
+                | other -> sprintf "%A" other
+            accStore, imported, skipped + 1, (sprintf "%s: %s" label detail) :: errors
+
+    let finalStore, importedCount, skippedCount, revErrors =
+        entries
+        |> Array.mapi (fun i entry -> i, entry)
+        |> Array.fold (fun acc (i, entry) -> step acc i entry) (store, 0, 0, [])
+
+    let summary =
+        { ImportedCount = importedCount
+          SkippedCount = skippedCount
+          Errors = List.rev revErrors }
+
+    finalStore, summary
+
 let private cleanQuery (text: string) : string =
    if isNull text then "" else text.Trim()
 

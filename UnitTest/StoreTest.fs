@@ -161,4 +161,16 @@ let runStoreTest () =
     match importEntriesFromJson importJson with
     | Ok entries ->
         checkSearch "importEntriesFromJson reads entries even if Id is ignored/missing" (entries.Length = 2 && entries.[0].Data.Name = "Nour" && entries.[0].IsFavorite && entries.[1].Data.Name = "Hana")
+        let importedStore, summary = importContacts false entries afterDelete
+        checkSearch "importContacts imports valid entries with fresh IDs and skips none" (summary.ImportedCount = 2 && summary.SkippedCount = 0 && importedStore.Items.Length = afterDelete.Items.Length + 2)
+        let dupEntries =
+            [| { Data = { Name = "Dup Phone"; PhoneNumber = "01122334455"; Email = None; PhysicalAddress = None }; IsFavorite = false }
+               { Data = { Name = "X"; PhoneNumber = "12"; Email = None; PhysicalAddress = None }; IsFavorite = false }
+               { Data = { Name = "Valid Fresh"; PhoneNumber = "01199887766"; Email = Some "fresh@gmail.com"; PhysicalAddress = None }; IsFavorite = false } |]
+        let forcedStore, dupSummary = importContacts true dupEntries importedStore
+        checkSearch "importContacts skips invalid/duplicate entries, returns summary, and applies forceFavorite" (
+            dupSummary.ImportedCount = 1
+            && dupSummary.SkippedCount = 2
+            && dupSummary.Errors.Length = 2
+            && forcedStore.ByPhone.["01199887766"].IsFavorite)
     | Error _ -> checkSearch "importEntriesFromJson reads entries even if Id is ignored/missing" false

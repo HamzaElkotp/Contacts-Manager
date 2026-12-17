@@ -184,6 +184,35 @@ let toContactData (contact: Contact) : ContactData =
       Email = contact.Email
       PhysicalAddress = contact.PhysicalAddress }
 
+let exportActiveTab (targetPath: string) (state: AppState) : Result<int, StoreError> =
+    let items = tabContacts state
+    Persistence.exportContactsToFile targetPath items
+    |> Result.map (fun () -> items.Length)
+
+let importFromFile (sourcePath: string) (state: AppState) : Result<AppState * ImportSummary, StoreError> =
+    match Persistence.readImportFile sourcePath with
+    | Error err -> Error err
+    | Ok entries ->
+        let forceFavorite = (state.ActiveTab = FavoritesTab)
+        let nextStore, summary = Store.importContacts forceFavorite entries state.Store
+        let nextState = { state with Store = nextStore }
+        if summary.ImportedCount > 0 then
+            Persistence.writeToFile nextState.FilePath (FromArray nextState.Store.Items)
+            |> Result.map (fun () -> nextState, summary)
+        else
+            Ok (nextState, summary)
+
+let formatImportSummary (summary: ImportSummary) : string =
+    let header = sprintf "Imported %d contact(s). Skipped %d contact(s)." summary.ImportedCount summary.SkippedCount
+    match summary.Errors with
+    | [] -> header
+    | errs ->
+        let shown = errs |> List.truncate 8
+        let extra =
+            if errs.Length > 8 then [ sprintf "...and %d more." (errs.Length - 8) ]
+            else []
+        String.concat Environment.NewLine ([ header; "" ] @ shown @ extra)
+
 let formatError (err: StoreError) : string =
     match err with
     | NotFound (Id id) -> sprintf "Contact (%s) was not found." id
