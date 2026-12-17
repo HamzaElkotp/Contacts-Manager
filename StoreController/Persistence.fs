@@ -7,6 +7,7 @@ open Domain
 
 
 let private jsonOptions = JsonSerializerOptions(WriteIndented = true)
+let trashRetentionDays = 30
 
 // Builds a contact store from an array of contacts
 let buildStore (contacts: Contact array) : ContactStore = {
@@ -50,6 +51,18 @@ let toJson (source : JsonSource) : string =
 
     JsonSerializer.Serialize(contactsArray, jsonOptions)
 
+let private writeTextAtomic (filePath: string) (content: string) : Result<unit, StoreError> =
+    try
+        let fullPath = Path.GetFullPath(filePath)
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)) |> ignore
+        let tempPath = fullPath + ".tmp"
+        File.WriteAllText(tempPath, content)
+        File.Move(tempPath, fullPath, true)
+        Ok ()
+    with
+    | :? IOException
+    | :? UnauthorizedAccessException as ex ->
+        Error (PersistenceError (sprintf "Could not save %s: %s" filePath ex.Message))
 
 // Reads the json file and returns a ContactStore (empty store when the file does not exist yet)
 let readFromFile (filePath: string) : Result<ContactStore, StoreError> =
@@ -67,14 +80,45 @@ let readFromFile (filePath: string) : Result<ContactStore, StoreError> =
 // Write the structure into json.
 // Writes to a temporary file first, then replaces the target, so a crash never leaves a half-written file.
 let writeToFile (filePath: string) (source: JsonSource) : Result<unit, StoreError> =
+    toJson source |> writeTextAtomic filePath
+
+let trashFilePathFor (contactsFilePath: string) : string =
+    let dir = Path.GetDirectoryName(Path.GetFullPath(contactsFilePath))
+    Path.Combine(dir, "trash.json")
+
+let trashToJson (items: TrashedContact array) : string =
+    JsonSerializer.Serialize(items, jsonOptions)
+
+let trashFromJson (json: string) : Result<TrashedContact array, StoreError> =
     try
-        let fullPath = Path.GetFullPath(filePath)
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)) |> ignore
-        let tempPath = fullPath + ".tmp"
-        File.WriteAllText(tempPath, toJson source)
-        File.Move(tempPath, fullPath, true)
-        Ok ()
+        match JsonSerializer.Deserialize<TrashedContact array>(json, jsonOptions) with
+        | null -> Ok [||]
+        | arr when arr |> Array.exists (fun item -> obj.ReferenceEquals(item, null) || obj.ReferenceEquals(item.Contact, null)) ->
+            Error (PersistenceError "The trash file contains an empty contact entry.")
+        | arr -> Ok arr
+    with :? JsonException as ex ->
+        Error (PersistenceError (sprintf "The trash file is not valid JSON: %s" ex.Message))
+
+let purgeExpiredTrash (now: DateTimeOffset) (items: TrashedContact array) : TrashedContact array * bool =
+    let retained =
+        items
+        |> Array.filter (fun item -> item.DeletedAt.AddDays(float trashRetentionDays) > now)
+    retained, retained.Length <> items.Length
+
+let daysRemainingInTrash (now: DateTimeOffset) (item: TrashedContact) : int =
+    let remaining = (item.DeletedAt.AddDays(float trashRetentionDays) - now).TotalDays
+    max 0 (int (Math.Ceiling(remaining)))
+
+let readTrashFromFile (filePath: string) : Result<TrashedContact array, StoreError> =
+    try
+        if File.Exists(filePath) then
+            File.ReadAllText(filePath) |> trashFromJson
+        else
+            Ok [||]
     with
     | :? IOException
     | :? UnauthorizedAccessException as ex ->
-        Error (PersistenceError (sprintf "Could not save %s: %s" filePath ex.Message))
+        Error (PersistenceError (sprintf "Could not read %s: %s" filePath ex.Message))
+
+let writeTrashToFile (filePath: string) (items: TrashedContact array) : Result<unit, StoreError> =
+    trashToJson items |> writeTextAtomic filePath

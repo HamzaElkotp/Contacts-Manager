@@ -92,6 +92,38 @@ let unfavoriteAll (store: ContactStore) : ContactStore =
    |> Array.map (fun c -> { c with IsFavorite = false })
    |> Persistence.buildStore
 
+let deleteContactsByIds (ids: Set<string>) (store: ContactStore) : ContactStore =
+   store.Items
+   |> Array.filter (fun c -> not (Set.contains c.Id ids))
+   |> Persistence.buildStore
+
+let restoreContact (contact: Contact) (store: ContactStore) : Result<ContactStore, StoreError> =
+   let data: ContactData = {
+      Name = contact.Name
+      PhoneNumber = contact.PhoneNumber
+      Email = contact.Email
+      PhysicalAddress = contact.PhysicalAddress
+   }
+   match validateContact data (phonesOf store.ByPhone) with
+   | Error errs -> Error (ValidationErrors errs)
+   | Ok validData ->
+      let restoredId =
+         if Map.containsKey contact.Id store.ById then generateId ()
+         else contact.Id
+      let restored : Contact = {
+         Id = restoredId
+         Name = validData.Name
+         PhoneNumber = validData.PhoneNumber
+         Email = validData.Email
+         PhysicalAddress = validData.PhysicalAddress
+         IsFavorite = contact.IsFavorite
+      }
+      Ok {
+         ById = Map.add restored.Id restored store.ById
+         ByPhone = Map.add restored.PhoneNumber restored store.ByPhone
+         Items = Array.append store.Items [| restored |]
+      }
+
 let private cleanQuery (text: string) : string =
    if isNull text then "" else text.Trim()
 

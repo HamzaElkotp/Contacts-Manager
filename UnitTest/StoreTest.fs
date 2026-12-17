@@ -1,5 +1,6 @@
 module UnitTest.StoreTest
 
+open System
 open Domain
 open StoreController.Store
 open StoreController.Persistence
@@ -120,3 +121,25 @@ let runStoreTest () =
             checkSearch "unfavoriteAll clears all favorites" (cleared.Items |> Array.forall (fun c -> not c.IsFavorite))
         | Error _ -> checkSearch "replaceContact preserves IsFavorite=true" false
     | Error _ -> checkSearch "toggleFavorite marks contact as favorite" false
+
+    // 12. Trash persistence, 30-day retention, and restore
+    let now = DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero)
+    let sampleC = withExtra.Items.[0]
+    let freshTrash = { Contact = sampleC; DeletedAt = now.AddDays(-29.0) }
+    let expiredTrash = { Contact = { sampleC with Id = "expired"; PhoneNumber = "01000000001" }; DeletedAt = now.AddDays(-30.0) }
+    let kept, changed = purgeExpiredTrash now [| freshTrash; expiredTrash |]
+    checkSearch "purgeExpiredTrash drops >=30 day entries and keeps <30 days" (changed && kept.Length = 1 && kept.[0].Contact.Id = sampleC.Id)
+
+    let trashJson = trashToJson kept
+    match trashFromJson trashJson with
+    | Ok reloaded -> checkSearch "trash JSON round-trip preserves TrashedContact" (reloaded = kept)
+    | Error _ -> checkSearch "trash JSON round-trip preserves TrashedContact" false
+
+    let afterDelete = deleteContactsByIds (Set.ofList [ sampleC.Id ]) withExtra
+    checkSearch "deleteContactsByIds removes targeted contacts" (afterDelete.Items.Length = withExtra.Items.Length - 1)
+
+    match restoreContact sampleC afterDelete with
+    | Ok restored ->
+        checkSearch "restoreContact restores contact with original ID" (Map.containsKey sampleC.Id restored.ById)
+        checkSearch "restoreContact rejects duplicate phone" (Result.isError (restoreContact sampleC restored))
+    | Error _ -> checkSearch "restoreContact restores contact with original ID" false

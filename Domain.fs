@@ -1,5 +1,7 @@
 module Domain
 
+open System
+
 type Contact = {
     Id: string
     Name: string
@@ -41,6 +43,11 @@ type SortOrder =
 type ContactTab =
     | AllTab
     | FavoritesTab
+
+type TrashedContact = {
+    Contact: Contact
+    DeletedAt: DateTimeOffset
+}
 
 type JsonSource = 
     | FromArray of Contact array
