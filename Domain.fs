@@ -1,16 +1,18 @@
-﻿module Domain
+module Domain
 
 type Contact = {
     Id: string
     Name: string
     PhoneNumber: string
     Email: string option
+    PhysicalAddress: string option
 }
 
 type ContactData = {
     Name: string
     PhoneNumber: string
     Email: string option
+    PhysicalAddress: string option
 }
 
 type ContactStore = {
@@ -23,6 +25,11 @@ type LookupKey =
     | Id of string
     | Phone of string
 
+type SearchQuery =
+    | All
+    | ByName of string
+    | ByPhone of string
+
 type JsonSource = 
     | FromArray of Contact array
     | FromIdMap of Map<string, Contact>
@@ -31,3 +38,4 @@ type JsonSource =
 type StoreError =
     | NotFound of LookupKey
     | ValidationErrors of string list
+    | PersistenceError of string

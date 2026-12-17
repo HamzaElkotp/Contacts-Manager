@@ -5,10 +5,8 @@ open System.Text.RegularExpressions
 open Domain
 
 
-let phoneExists (phone: string) (source: JsonSource) : bool =
-    match source with
-    | FromPhoneMap phoneMap -> Map.containsKey phone phoneMap
-    | _ -> false
+let phoneExists (phone: string) (existingPhones: Set<string>) : bool =
+    Set.contains phone existingPhones
 
 
 
@@ -18,7 +16,7 @@ let phoneExists (phone: string) (source: JsonSource) : bool =
 // 4. Surrounding whitespace is trimmed.
 // 5. Must be unique.
 
-let validatePhone (phone: string) (source: JsonSource) : Result<string, string> =
+let validatePhone (phone: string) (existingPhones: Set<string>) : Result<string, string> =
     let trimmedPhone =
         if isNull phone then "" else phone.Trim()
 
@@ -28,7 +26,7 @@ let validatePhone (phone: string) (source: JsonSource) : Result<string, string> 
         Error "Phone number must contain between 7 and 15 digits."
     | (p: string) when not (p |> Seq.forall (fun c -> c >= '0' && c <= '9')) ->
         Error "Phone number must contain digits only."
-    | (p: string) when phoneExists p source ->
+    | (p: string) when phoneExists p existingPhones ->
         Error "This phone number already exists."
     | (p: string) ->
         Ok p
@@ -68,27 +66,46 @@ let validateName (name: string) : Result<string, string> =
     | "" -> Error "Name cannot be empty."
     | (n: string) when n.Length < 2 -> Error "Name must contain at least 2 characters."
     | (n: string) when n.Length > 20 -> Error "Name cannot exceed 20 characters."
-    | (n: string) ->  Ok n
+    | (n: string) -> Ok n
+
+
+// 1. Physical address is optional.
+// 2. Surrounding whitespace is trimmed.
+// 3. Empty or whitespace-only input means no address (None).
+// 4. Maximum 100 characters.
+
+let validateAddress (address: string option) : Result<string option, string> =
+    let trimmedAddress: string =
+        match address with
+        | Some a when not (isNull a) -> a.Trim()
+        | _ -> ""
+
+    match trimmedAddress with
+    | "" -> Ok None
+    | (a: string) when a.Length > 100 -> Error "Physical address cannot exceed 100 characters."
+    | (a: string) -> Ok (Some a)
 
 
 let validateContact
     (data: ContactData)
-    (source: JsonSource)
+    (existingPhones: Set<string>)
     : Result<ContactData, string list> =
 
     let emailInput = data.Email |> Option.defaultValue ""
 
-    match validateName data.Name, validatePhone data.PhoneNumber source, validateEmail emailInput with
-    | Ok validName, Ok validPhone, Ok validEmail ->
+    match validateName data.Name, validatePhone data.PhoneNumber existingPhones, validateEmail emailInput, validateAddress data.PhysicalAddress with
+    | Ok validName, Ok validPhone, Ok validEmail, Ok validAddress ->
         Ok {
             Name = validName
             PhoneNumber = validPhone
             Email = validEmail
+            PhysicalAddress = validAddress
         }
-    | nameRes, phoneRes, emailRes ->
+    | nameRes, phoneRes, emailRes, addressRes ->
         [ nameRes |> Result.map ignore
           phoneRes |> Result.map ignore
-          emailRes |> Result.map ignore ]
+          emailRes |> Result.map ignore
+          addressRes |> Result.map ignore ]
         |> List.choose (function Error msg -> Some msg | Ok _ -> None)
         |> Error
 

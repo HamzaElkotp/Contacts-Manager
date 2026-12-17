@@ -13,11 +13,17 @@
     <Compile Include="Validation\ContactValidation.fs" />
     <Compile Include="StoreController\Persistence.fs" />
     <Compile Include="StoreController\Store.fs" />
+    <Compile Include="App\ContactService.fs" />
+    <Compile Include="Gui\Theme.fs" />
+    <Compile Include="Gui\Controls.fs" />
+    <Compile Include="Gui\Header.fs" />
+    <Compile Include="Gui\Toolbar.fs" />
+    <Compile Include="Gui\ContactsGrid.fs" />
+    <Compile Include="Gui\ContactForm.fs" />
+    <Compile Include="Gui\ContactDetails.fs" />
+    <Compile Include="Gui\MainWindow.fs" />
     <Compile Include="UnitTest\StoreTest.fs" />
     <Compile Include="UnitTest\ValidationTest.fs" />
-    <Compile Include="Contact.fs" />
-    <Compile Include="ContactOperations.fs" />
-    <Compile Include="ContactStorage.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 

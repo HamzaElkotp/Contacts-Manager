@@ -1,14 +1,19 @@
 module UnitTest.StoreTest
 
 open Domain
-open StoreContoller.Store
-open StoreContoller.Persistence
+open StoreController.Store
+open StoreController.Persistence
 open Utils.PrintError
 
 
 let runStoreTest () = 
     let filePath: string = "contacts-store-test.json"
-    let mutable store: ContactStore = readFromFile filePath
+    let mutable store: ContactStore =
+        match readFromFile filePath with
+        | Ok loaded -> loaded
+        | Error err ->
+            printError err
+            emptyStore
     let mutable  updatedStore: ContactStore = store
 
     let apply (label: string) (result: Result<ContactStore, StoreError>) =
@@ -24,17 +29,17 @@ let runStoreTest () =
 
     // 1. Add Alice (FIX: @gmail.com instead of @example.com)
     updatedStore
-    |> addContact {Name = "Alice"; PhoneNumber = "01011112222"; Email = Some "alice@gmail.com" }
+    |> addContact {Name = "Alice"; PhoneNumber = "01011112222"; Email = Some "alice@gmail.com"; PhysicalAddress = Some "Maadi, Cairo" }
     |> apply "New Contact Added (Alice)"
 
     // 2. Add Bob (FIX: @outlook.com instead of @example.com)
     updatedStore
-    |> addContact { Name = "Bob"; PhoneNumber = "01033334444"; Email = Some "bob@outlook.com" }
+    |> addContact { Name = "Bob"; PhoneNumber = "01033334444"; Email = Some "bob@outlook.com"; PhysicalAddress = None }
     |> apply "New Contact Added (Bob)"
 
     // 3. Replace Bob -> Robert (FIX: pass ContactData directly; no findContact or Id needed)
     updatedStore
-    |> replaceContact (Phone "01033334444") { Name = "Robert"; PhoneNumber = "01099998888"; Email = Some "robert@gmail.com" }
+    |> replaceContact (Phone "01033334444") { Name = "Robert"; PhoneNumber = "01099998888"; Email = Some "robert@gmail.com"; PhysicalAddress = Some "Dokki, Giza" }
     |> apply "Contact Updated (Bob -> Robert)"
 
     // 4. Delete Alice (FIX: delete by Phone since Id is now a generated GUID)
@@ -47,5 +52,40 @@ let runStoreTest () =
     let jsonFromIdMap: string = toJson (FromIdMap updatedStore.ById)
     let jsonFromPhoneMap: string = toJson (FromPhoneMap updatedStore.ByPhone)
 
-    writeToFile filePath (FromIdMap updatedStore.ById)
-    printfn "Test completed. JSON written:\n%s" jsonFromIdMap
+    match writeToFile filePath (FromIdMap updatedStore.ById) with
+    | Ok () -> printfn "Test completed. JSON written:\n%s" jsonFromIdMap
+    | Error err -> printError err
+
+    // 6. Read the file back: contacts (including optional fields) must survive the round-trip
+    match readFromFile filePath with
+    | Ok reloaded when reloaded.Items = updatedStore.Items -> printfn "[PASS] Round-trip through JSON file"
+    | Ok _ -> printfn "[FAIL] Round-trip through JSON file: data changed"
+    | Error err -> printfn "[FAIL] Round-trip through JSON file"; printError err
+
+    // 7. Broken files must return an error instead of crashing
+    match fromJson "{ not valid json" with
+    | Error (PersistenceError _) -> printfn "[PASS] Invalid JSON returns PersistenceError"
+    | _ -> printfn "[FAIL] Invalid JSON returns PersistenceError"
+
+    let duplicatePhones =
+        """[ { "Id": "1", "Name": "A1", "PhoneNumber": "0101234567", "Email": null, "PhysicalAddress": null },
+             { "Id": "2", "Name": "A2", "PhoneNumber": "0101234567", "Email": null, "PhysicalAddress": null } ]"""
+    match fromJson duplicatePhones with
+    | Error (PersistenceError _) -> printfn "[PASS] Duplicate phones in file return PersistenceError"
+    | _ -> printfn "[FAIL] Duplicate phones in file return PersistenceError"
+
+    // 8. Old files without PhysicalAddress still load (field becomes None)
+    match fromJson """[ { "Id": "1", "Name": "Old", "PhoneNumber": "0101234567", "Email": null } ]""" with
+    | Ok s when s.Items.[0].PhysicalAddress = None -> printfn "[PASS] Missing PhysicalAddress loads as None"
+    | _ -> printfn "[FAIL] Missing PhysicalAddress loads as None"
+
+    // 9. Search contacts by name and phone
+    let checkSearch label cond =
+        if cond then printfn "[PASS] %s" label else printfn "[FAIL] %s" label
+
+    checkSearch "Search All returns all contacts" ((searchContacts All updatedStore).Length = 1)
+    checkSearch "Search ByName trims and ignores case" ((searchContacts (ByName "  rob  ") updatedStore).Length = 1)
+    checkSearch "Search ByName empty returns all" ((searchContacts (ByName "") updatedStore).Length = 1)
+    checkSearch "Search ByName no match returns empty" ((searchContacts (ByName "nobody") updatedStore).Length = 0)
+    checkSearch "Search ByPhone partial digits matches" ((searchContacts (ByPhone "9999") updatedStore).Length = 1)
+    checkSearch "Search ByPhone null safely returns all" ((searchContacts (ByPhone null) updatedStore).Length = 1)
