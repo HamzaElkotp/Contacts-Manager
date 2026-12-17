@@ -161,7 +161,7 @@ let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : Conta
                 let favLabel =
                     match activeTab with
                     | FavoritesTab -> "Unfavorite"
-                    | AllTab -> if contact.IsFavorite then "★ Favorite" else "☆ Favorite"
+                    | AllTab | TrashTab -> if contact.IsFavorite then "★ Favorite" else "☆ Favorite"
 
                 let rowIndex =
                     grid.Rows.Add(contact.Name, contact.PhoneNumber, emailText, addressText, favLabel, "View Details")
@@ -183,6 +183,9 @@ let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : Conta
                 | FavoritesTab ->
                     emptyTitle.Text <- "No favorite contacts yet"
                     emptySubtitle.Text <- "Click \"☆ Favorite\" on a contact to add it to Favorites."
+                | TrashTab ->
+                    emptyTitle.Text <- "Trash is empty"
+                    emptySubtitle.Text <- "Deleted contacts stay here for 30 days."
             else
                 emptyTitle.Text <- "No matching contacts"
                 emptySubtitle.Text <- "Try searching with a different name, phone, or email."

@@ -43,6 +43,7 @@ type SortOrder =
 type ContactTab =
     | AllTab
     | FavoritesTab
+    | TrashTab
 
 type TrashedContact = {
     Contact: Contact
