@@ -1,22 +1,126 @@
 module Gui.Theme
 
 open System.Drawing
+open Microsoft.Win32
 
-module Colors =
-    let background = Color.FromArgb(245, 248, 252)
-    let surface = Color.White
-    let primary = Color.FromArgb(37, 99, 235)
-    let primarySoft = Color.FromArgb(219, 234, 254)
-    let primaryTint = Color.FromArgb(239, 246, 255)
-    let darkText = Color.FromArgb(31, 48, 74)
-    let mutedText = Color.FromArgb(105, 121, 143)
-    let border = Color.FromArgb(226, 232, 240)
-    let headerSurface = Color.FromArgb(247, 249, 252)
-    let alternateRow = Color.FromArgb(252, 253, 255)
-    let danger = Color.FromArgb(220, 53, 69)
-    let errorSurface = Color.FromArgb(254, 242, 242)
-    let errorBorder = Color.FromArgb(254, 202, 202)
-    let errorText = Color.FromArgb(185, 28, 28)
+type ThemeMode =
+    | System
+    | Light
+    | Dark
+
+type Palette = {
+    Background: Color
+    Surface: Color
+    InputSurface: Color
+    Primary: Color
+    PrimarySoft: Color
+    PrimaryTint: Color
+    DarkText: Color
+    MutedText: Color
+    Border: Color
+    HeaderSurface: Color
+    AlternateRow: Color
+    Danger: Color
+    ErrorSurface: Color
+    ErrorBorder: Color
+    ErrorText: Color
+    IsDark: bool
+}
+
+let lightPalette : Palette = {
+    Background = Color.FromArgb(245, 248, 252)
+    Surface = Color.White
+    InputSurface = Color.White
+    Primary = Color.FromArgb(37, 99, 235)
+    PrimarySoft = Color.FromArgb(219, 234, 254)
+    PrimaryTint = Color.FromArgb(239, 246, 255)
+    DarkText = Color.FromArgb(31, 48, 74)
+    MutedText = Color.FromArgb(105, 121, 143)
+    Border = Color.FromArgb(226, 232, 240)
+    HeaderSurface = Color.FromArgb(247, 249, 252)
+    AlternateRow = Color.FromArgb(252, 253, 255)
+    Danger = Color.FromArgb(220, 53, 69)
+    ErrorSurface = Color.FromArgb(254, 242, 242)
+    ErrorBorder = Color.FromArgb(254, 202, 202)
+    ErrorText = Color.FromArgb(185, 28, 28)
+    IsDark = false
+}
+
+let darkPalette : Palette = {
+    Background = Color.FromArgb(15, 23, 42)
+    Surface = Color.FromArgb(30, 41, 59)
+    InputSurface = Color.FromArgb(23, 33, 49)
+    Primary = Color.FromArgb(59, 130, 246)
+    PrimarySoft = Color.FromArgb(30, 58, 138)
+    PrimaryTint = Color.FromArgb(30, 49, 82)
+    DarkText = Color.FromArgb(241, 245, 249)
+    MutedText = Color.FromArgb(148, 163, 184)
+    Border = Color.FromArgb(51, 65, 85)
+    HeaderSurface = Color.FromArgb(24, 34, 50)
+    AlternateRow = Color.FromArgb(26, 36, 54)
+    Danger = Color.FromArgb(220, 53, 69)
+    ErrorSurface = Color.FromArgb(69, 10, 10)
+    ErrorBorder = Color.FromArgb(153, 27, 27)
+    ErrorText = Color.FromArgb(254, 202, 202)
+    IsDark = true
+}
+
+let detectSystemIsDark () : bool =
+    try
+        match Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) with
+        | :? int as value -> value = 0
+        | _ -> false
+    with _ ->
+        false
+
+let resolvePalette (mode: ThemeMode) : Palette =
+    match mode with
+    | Light -> lightPalette
+    | Dark -> darkPalette
+    | System -> if detectSystemIsDark () then darkPalette else lightPalette
+
+let mutable private activeMode = System
+let mutable private activePalette = resolvePalette activeMode
+
+let currentMode () : ThemeMode = activeMode
+let currentPalette () : Palette = activePalette
+
+let refreshSystemPalette () : unit =
+    activePalette <- resolvePalette activeMode
+
+let setMode (mode: ThemeMode) : unit =
+    activeMode <- mode
+    activePalette <- resolvePalette mode
+
+let nextMode (mode: ThemeMode) : ThemeMode =
+    match mode with
+    | System -> Light
+    | Light -> Dark
+    | Dark -> System
+
+let modeLabel (mode: ThemeMode) : string =
+    match mode with
+    | System -> "System"
+    | Light -> "Light"
+    | Dark -> "Dark"
+
+type Colors private () =
+    static member background = activePalette.Background
+    static member surface = activePalette.Surface
+    static member inputSurface = activePalette.InputSurface
+    static member primary = activePalette.Primary
+    static member primarySoft = activePalette.PrimarySoft
+    static member primaryTint = activePalette.PrimaryTint
+    static member darkText = activePalette.DarkText
+    static member mutedText = activePalette.MutedText
+    static member border = activePalette.Border
+    static member headerSurface = activePalette.HeaderSurface
+    static member alternateRow = activePalette.AlternateRow
+    static member danger = activePalette.Danger
+    static member errorSurface = activePalette.ErrorSurface
+    static member errorBorder = activePalette.ErrorBorder
+    static member errorText = activePalette.ErrorText
+    static member isDark = activePalette.IsDark
 
 module Fonts =
     let private mk (size: float32) (style: FontStyle) = new Font("Segoe UI", size, style)
