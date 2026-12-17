@@ -8,7 +8,12 @@ open Utils.PrintError
 
 let runStoreTest () = 
     let filePath: string = "contacts-store-test.json"
-    let mutable store: ContactStore = readFromFile filePath
+    let mutable store: ContactStore =
+        match readFromFile filePath with
+        | Ok loaded -> loaded
+        | Error err ->
+            printError err
+            emptyStore
     let mutable  updatedStore: ContactStore = store
 
     let apply (label: string) (result: Result<ContactStore, StoreError>) =
@@ -47,5 +52,29 @@ let runStoreTest () =
     let jsonFromIdMap: string = toJson (FromIdMap updatedStore.ById)
     let jsonFromPhoneMap: string = toJson (FromPhoneMap updatedStore.ByPhone)
 
-    writeToFile filePath (FromIdMap updatedStore.ById)
-    printfn "Test completed. JSON written:\n%s" jsonFromIdMap
+    match writeToFile filePath (FromIdMap updatedStore.ById) with
+    | Ok () -> printfn "Test completed. JSON written:\n%s" jsonFromIdMap
+    | Error err -> printError err
+
+    // 6. Read the file back: contacts (including optional fields) must survive the round-trip
+    match readFromFile filePath with
+    | Ok reloaded when reloaded.Items = updatedStore.Items -> printfn "[PASS] Round-trip through JSON file"
+    | Ok _ -> printfn "[FAIL] Round-trip through JSON file: data changed"
+    | Error err -> printfn "[FAIL] Round-trip through JSON file"; printError err
+
+    // 7. Broken files must return an error instead of crashing
+    match fromJson "{ not valid json" with
+    | Error (PersistenceError _) -> printfn "[PASS] Invalid JSON returns PersistenceError"
+    | _ -> printfn "[FAIL] Invalid JSON returns PersistenceError"
+
+    let duplicatePhones =
+        """[ { "Id": "1", "Name": "A1", "PhoneNumber": "0101234567", "Email": null, "PhysicalAddress": null },
+             { "Id": "2", "Name": "A2", "PhoneNumber": "0101234567", "Email": null, "PhysicalAddress": null } ]"""
+    match fromJson duplicatePhones with
+    | Error (PersistenceError _) -> printfn "[PASS] Duplicate phones in file return PersistenceError"
+    | _ -> printfn "[FAIL] Duplicate phones in file return PersistenceError"
+
+    // 8. Old files without PhysicalAddress still load (field becomes None)
+    match fromJson """[ { "Id": "1", "Name": "Old", "PhoneNumber": "0101234567", "Email": null } ]""" with
+    | Ok s when s.Items.[0].PhysicalAddress = None -> printfn "[PASS] Missing PhysicalAddress loads as None"
+    | _ -> printfn "[FAIL] Missing PhysicalAddress loads as None"

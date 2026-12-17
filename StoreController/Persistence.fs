@@ -1,5 +1,6 @@
-﻿module StoreContoller.Persistence
+module StoreContoller.Persistence
 
+open System
 open System.IO
 open System.Text.Json
 open Domain
@@ -14,15 +15,34 @@ let buildStore (contacts: Contact array) : ContactStore = {
     Items = contacts
 }
 
-// Convert the json files into ConstactStore
-let fromJson (json: string) : ContactStore = 
-    match JsonSerializer.Deserialize<Contact array>(json, jsonOptions) with
-    | null -> buildStore [||]
-    | arr -> buildStore arr
+let emptyStore : ContactStore = buildStore [||]
+
+let private hasDuplicates (key: Contact -> string) (contacts: Contact array) : bool =
+    (contacts |> Array.distinctBy key |> Array.length) <> contacts.Length
+
+// Makes sure the loaded contacts can be indexed without silently losing data
+let private checkIntegrity (contacts: Contact array) : Result<Contact array, StoreError> =
+    match contacts with
+    | arr when arr |> Array.exists (fun c -> obj.ReferenceEquals(c, null)) ->
+        Error (PersistenceError "The contacts file contains an empty contact entry.")
+    | arr when hasDuplicates (fun c -> c.Id) arr ->
+        Error (PersistenceError "The contacts file contains duplicate contact IDs.")
+    | arr when hasDuplicates (fun c -> c.PhoneNumber) arr ->
+        Error (PersistenceError "The contacts file contains duplicate phone numbers.")
+    | arr -> Ok arr
+
+// Convert the json text into a ContactStore
+let fromJson (json: string) : Result<ContactStore, StoreError> =
+    try
+        match JsonSerializer.Deserialize<Contact array>(json, jsonOptions) with
+        | null -> Ok emptyStore
+        | arr -> arr |> checkIntegrity |> Result.map buildStore
+    with :? JsonException as ex ->
+        Error (PersistenceError (sprintf "The contacts file is not valid JSON: %s" ex.Message))
 
 
 let toJson (source : JsonSource) : string =
-    let contactsArray= 
+    let contactsArray=
         match source with
         | FromArray arr-> arr
         | FromIdMap map -> map |> Map.values |> Seq.toArray
@@ -31,14 +51,30 @@ let toJson (source : JsonSource) : string =
     JsonSerializer.Serialize(contactsArray, jsonOptions)
 
 
-// Reads the json file and returns a ContactStore
-let readFromFile (filePath: string) : ContactStore = 
-    if File.Exists(filePath) then
-        File.ReadAllText(filePath) |> fromJson
-    else
-        buildStore [||]
+// Reads the json file and returns a ContactStore (empty store when the file does not exist yet)
+let readFromFile (filePath: string) : Result<ContactStore, StoreError> =
+    try
+        if File.Exists(filePath) then
+            File.ReadAllText(filePath) |> fromJson
+        else
+            Ok emptyStore
+    with
+    | :? IOException
+    | :? UnauthorizedAccessException as ex ->
+        Error (PersistenceError (sprintf "Could not read %s: %s" filePath ex.Message))
 
 
-// Write the structure into json
-let writeToFile (filePath: string) (source: JsonSource) : unit =
-    source|> toJson |> fun json -> File.WriteAllText(filePath, json)
+// Write the structure into json.
+// Writes to a temporary file first, then replaces the target, so a crash never leaves a half-written file.
+let writeToFile (filePath: string) (source: JsonSource) : Result<unit, StoreError> =
+    try
+        let fullPath = Path.GetFullPath(filePath)
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)) |> ignore
+        let tempPath = fullPath + ".tmp"
+        File.WriteAllText(tempPath, toJson source)
+        File.Move(tempPath, fullPath, true)
+        Ok ()
+    with
+    | :? IOException
+    | :? UnauthorizedAccessException as ex ->
+        Error (PersistenceError (sprintf "Could not save %s: %s" filePath ex.Message))
