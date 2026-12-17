@@ -81,13 +81,28 @@ let replaceContact (key: LookupKey) (updatedData: ContactData) (store: ContactSt
 let private cleanQuery (text: string) : string =
    if isNull text then "" else text.Trim()
 
-let private searchBy (predicate: string -> Contact -> bool) (text: string) (store: ContactStore) : Contact array =
+let private searchArray (predicate: string -> Contact -> bool) (text: string) (contacts: Contact array) : Contact array =
    let q = cleanQuery text
-   if q = "" then store.Items
-   else store.Items |> Array.filter (predicate q)
+   if q = "" then contacts
+   else contacts |> Array.filter (predicate q)
+
+let filterContacts (query: SearchQuery) (contacts: Contact array) : Contact array =
+   match query with
+   | All -> contacts
+   | ByName text -> searchArray (fun q c -> c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) text contacts
+   | ByPhone text -> searchArray (fun q c -> c.PhoneNumber.Contains(q, StringComparison.Ordinal)) text contacts
+   | ByEmail text ->
+      searchArray
+         (fun q c -> c.Email |> Option.exists (fun email -> email.Contains(q, StringComparison.OrdinalIgnoreCase)))
+         text
+         contacts
 
 let searchContacts (query: SearchQuery) (store: ContactStore) : Contact array =
-   match query with
-   | All -> store.Items
-   | ByName text -> searchBy (fun q c -> c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) text store
-   | ByPhone text -> searchBy (fun q c -> c.PhoneNumber.Contains(q, StringComparison.Ordinal)) text store
+   filterContacts query store.Items
+
+let sortContacts (order: SortOrder) (contacts: Contact array) : Contact array =
+   match order with
+   | Default -> contacts
+   | NewestFirst -> Array.rev contacts
+   | NameAsc -> contacts |> Array.sortWith (fun a b -> String.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase))
+   | NameDesc -> contacts |> Array.sortWith (fun a b -> String.Compare(b.Name, a.Name, StringComparison.OrdinalIgnoreCase))

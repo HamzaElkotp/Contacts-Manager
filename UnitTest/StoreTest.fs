@@ -89,3 +89,20 @@ let runStoreTest () =
     checkSearch "Search ByName no match returns empty" ((searchContacts (ByName "nobody") updatedStore).Length = 0)
     checkSearch "Search ByPhone partial digits matches" ((searchContacts (ByPhone "9999") updatedStore).Length = 1)
     checkSearch "Search ByPhone null safely returns all" ((searchContacts (ByPhone null) updatedStore).Length = 1)
+    checkSearch "Search ByEmail ignores case" ((searchContacts (ByEmail "ROBERT@GMAIL") updatedStore).Length = 1)
+    checkSearch "Search ByEmail no match returns empty" ((searchContacts (ByEmail "yahoo") updatedStore).Length = 0)
+
+    // 10. Sort contacts
+    let withExtra =
+        match addContact { Name = "Zara"; PhoneNumber = "01055556666"; Email = None; PhysicalAddress = None } updatedStore with
+        | Ok s ->
+            match addContact { Name = "adam"; PhoneNumber = "01077778888"; Email = None; PhysicalAddress = None } s with
+            | Ok s2 -> s2
+            | Error _ -> s
+        | Error _ -> updatedStore
+
+    let namesOf (arr: Contact array) = arr |> Array.map (fun c -> c.Name)
+    checkSearch "Sort Default keeps insertion order" (namesOf (sortContacts Default withExtra.Items) = [| "Robert"; "Zara"; "adam" |])
+    checkSearch "Sort NewestFirst reverses order" (namesOf (sortContacts NewestFirst withExtra.Items) = [| "adam"; "Zara"; "Robert" |])
+    checkSearch "Sort NameAsc sorts A-Z case-insensitively" (namesOf (sortContacts NameAsc withExtra.Items) = [| "adam"; "Robert"; "Zara" |])
+    checkSearch "Sort NameDesc sorts Z-A case-insensitively" (namesOf (sortContacts NameDesc withExtra.Items) = [| "Zara"; "Robert"; "adam" |])

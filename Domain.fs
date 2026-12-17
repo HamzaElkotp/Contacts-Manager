@@ -29,6 +29,13 @@ type SearchQuery =
     | All
     | ByName of string
     | ByPhone of string
+    | ByEmail of string
+
+type SortOrder =
+    | Default
+    | NewestFirst
+    | NameAsc
+    | NameDesc
 
 type JsonSource = 
     | FromArray of Contact array
