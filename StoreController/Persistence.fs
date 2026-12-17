@@ -1,4 +1,4 @@
-module StoreContoller.Persistence
+module StoreController.Persistence
 
 open System
 open System.IO

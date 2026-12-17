@@ -1,4 +1,4 @@
-module StoreContoller.Store
+module StoreController.Store
 
 open Domain
 open System

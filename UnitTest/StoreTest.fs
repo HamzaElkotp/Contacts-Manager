@@ -1,8 +1,8 @@
 module UnitTest.StoreTest
 
 open Domain
-open StoreContoller.Store
-open StoreContoller.Persistence
+open StoreController.Store
+open StoreController.Persistence
 open Utils.PrintError
 
 
