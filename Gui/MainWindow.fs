@@ -79,6 +79,7 @@ let create (initialState: AppState) : Form =
 
     let toggleTheme () =
         setMode (nextMode (currentMode ()))
+        saveCurrentMode ()
         applyThemeAll ()
 
     let header = Header.create toggleTheme

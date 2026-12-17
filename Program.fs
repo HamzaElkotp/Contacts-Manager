@@ -31,6 +31,7 @@ let private loadInitialState () : AppState option =
 let main _ =
     Application.EnableVisualStyles()
     Application.SetCompatibleTextRenderingDefault(false)
+    Theme.loadSavedMode ()
 
     try
         match loadInitialState () with

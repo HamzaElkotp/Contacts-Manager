@@ -2,7 +2,9 @@ module Gui.Theme
 
 open System
 open System.Drawing
+open System.IO
 open System.Runtime.InteropServices
+open System.Text.Json
 open System.Windows.Forms
 open Microsoft.Win32
 
@@ -106,6 +108,51 @@ let modeLabel (mode: ThemeMode) : string =
     | System -> "System"
     | Light -> "Light"
     | Dark -> "Dark"
+
+let parseMode (text: string) : ThemeMode =
+    if isNull text then System
+    else
+        match text.Trim().ToLowerInvariant() with
+        | "light" -> Light
+        | "dark" -> Dark
+        | _ -> System
+
+let defaultSettingsPath : string =
+    Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "ContactsManager",
+        "settings.json")
+
+let loadModeFrom (filePath: string) : ThemeMode =
+    try
+        if File.Exists(filePath) then
+            use doc = JsonDocument.Parse(File.ReadAllText(filePath))
+            let mutable prop = Unchecked.defaultof<JsonElement>
+            if doc.RootElement.ValueKind = JsonValueKind.Object && doc.RootElement.TryGetProperty("theme", &prop) then
+                parseMode (prop.GetString())
+            else
+                System
+        else
+            System
+    with _ ->
+        System
+
+let saveModeTo (filePath: string) (mode: ThemeMode) : unit =
+    try
+        let fullPath = Path.GetFullPath(filePath)
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)) |> ignore
+        let tmp = fullPath + ".tmp"
+        let json = JsonSerializer.Serialize({| theme = modeLabel mode |}, JsonSerializerOptions(WriteIndented = true))
+        File.WriteAllText(tmp, json)
+        File.Move(tmp, fullPath, true)
+    with _ ->
+        ()
+
+let loadSavedMode () : unit =
+    loadModeFrom defaultSettingsPath |> setMode
+
+let saveCurrentMode () : unit =
+    saveModeTo defaultSettingsPath activeMode
 
 module private NativeTitleBar =
     [<DllImport("dwmapi.dll")>]
