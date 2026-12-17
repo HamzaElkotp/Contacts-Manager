@@ -16,6 +16,7 @@
     <Compile Include="App\ContactService.fs" />
     <Compile Include="Gui\Theme.fs" />
     <Compile Include="Gui\Controls.fs" />
+    <Compile Include="Gui\Header.fs" />
     <Compile Include="UnitTest\StoreTest.fs" />
     <Compile Include="UnitTest\ValidationTest.fs" />
     <Compile Include="Contact.fs" />
