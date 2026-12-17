@@ -28,6 +28,7 @@ let addContact (data: ContactData) (store: ContactStore) : Result<ContactStore, 
          Name = validData.Name
          PhoneNumber = validData.PhoneNumber
          Email = validData.Email
+         PhysicalAddress = validData.PhysicalAddress
       }
       Ok {
          ById = Map.add contact.Id contact store.ById
@@ -59,6 +60,7 @@ let replaceContact (key: LookupKey) (updatedData: ContactData) (store: ContactSt
             Name = validData.Name
             PhoneNumber = validData.PhoneNumber
             Email = validData.Email
+            PhysicalAddress = validData.PhysicalAddress
          }
 
          Ok {

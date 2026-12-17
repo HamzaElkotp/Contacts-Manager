@@ -21,7 +21,7 @@ let runValidationTest () =
       Name = "Existing User"
       PhoneNumber = "01012345678"
       Email = Some "existing@gmail.com"
-      
+      PhysicalAddress = None
    }
    let phoneSource = FromPhoneMap (Map.ofList [ (existingContact.PhoneNumber, existingContact) ])
    let emptySource = FromPhoneMap Map.empty
@@ -62,11 +62,13 @@ let runValidationTest () =
       Name = "  Sara  "
       PhoneNumber = " 01122334455 "
       Email = Some " sara@gmail.com "
+      PhysicalAddress = None
    }
    let expectedValid : ContactData = {
       Name = "Sara"
       PhoneNumber = "01122334455"
       Email = Some "sara@gmail.com"
+      PhysicalAddress = None
    }
    check "Valid full contact (trimmed)" (validateContact validData phoneSource = Ok expectedValid)
 
@@ -74,6 +76,7 @@ let runValidationTest () =
       Name = "Omar"
       PhoneNumber = "01234567890"
       Email = None
+      PhysicalAddress = None
    }
    check "Valid contact without email" (validateContact validNoEmail phoneSource = Ok validNoEmail)
 
@@ -81,6 +84,7 @@ let runValidationTest () =
       Name = "A"
       PhoneNumber = "01012345678" // duplicate
       Email = Some "bad-email"
+      PhysicalAddress = None
    }
    match validateContact allInvalid phoneSource with
    | Error errs -> check "Collects all 3 errors at once" (errs.Length = 3)

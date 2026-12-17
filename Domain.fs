@@ -5,12 +5,14 @@ type Contact = {
     Name: string
     PhoneNumber: string
     Email: string option
+    PhysicalAddress: string option
 }
 
 type ContactData = {
     Name: string
     PhoneNumber: string
     Email: string option
+    PhysicalAddress: string option
 }
 
 type ContactStore = {

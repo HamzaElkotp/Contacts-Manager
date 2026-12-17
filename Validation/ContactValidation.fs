@@ -84,6 +84,7 @@ let validateContact
             Name = validName
             PhoneNumber = validPhone
             Email = validEmail
+            PhysicalAddress = data.PhysicalAddress
         }
     | nameRes, phoneRes, emailRes ->
         [ nameRes |> Result.map ignore
