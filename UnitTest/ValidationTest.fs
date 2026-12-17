@@ -23,8 +23,8 @@ let runValidationTest () =
       Email = Some "existing@gmail.com"
       PhysicalAddress = None
    }
-   let phoneSource = FromPhoneMap (Map.ofList [ (existingContact.PhoneNumber, existingContact) ])
-   let emptySource = FromPhoneMap Map.empty
+   let phoneSource = Set.ofList [ existingContact.PhoneNumber ]
+   let emptySource = Set.empty
    printfn "=== 1. Name Validation Tests ==="
    check "Valid name" (validateName "Ahmed Ali" = Ok "Ahmed Ali")
    check "Trims surrounding spaces" (validateName "  Ahmed  " = Ok "Ahmed")

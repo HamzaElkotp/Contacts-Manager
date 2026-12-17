@@ -6,6 +6,9 @@ open ContactValidation
 
 let generateId () : string = Guid.NewGuid().ToString()
 
+let private phonesOf (phoneMap: Map<string, Contact>) : Set<string> =
+   phoneMap |> Map.keys |> Set.ofSeq
+
 let findContact (key: LookupKey) (store: ContactStore) : Result<Contact, StoreError> =
    let found =
       match key with
@@ -18,7 +21,7 @@ let findContact (key: LookupKey) (store: ContactStore) : Result<Contact, StoreEr
 
 
 let addContact (data: ContactData) (store: ContactStore) : Result<ContactStore, StoreError> =
-   let validationResult: Result<ContactData,string list> = validateContact data (FromPhoneMap store.ByPhone)
+   let validationResult: Result<ContactData,string list> = validateContact data (phonesOf store.ByPhone)
 
    match validationResult with
    | Error errs -> Error (ValidationErrors errs)
@@ -52,7 +55,7 @@ let replaceContact (key: LookupKey) (updatedData: ContactData) (store: ContactSt
    | Ok (old: Contact) ->
       let otherPhones: Map<string,Contact> = Map.remove old.PhoneNumber store.ByPhone
 
-      match validateContact updatedData (FromPhoneMap otherPhones) with
+      match validateContact updatedData (phonesOf otherPhones) with
       | Error (errs: string list) -> Error (ValidationErrors errs)
       | Ok (validData: ContactData) ->
          let updated : Contact = {

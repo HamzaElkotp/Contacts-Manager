@@ -5,10 +5,8 @@ open System.Text.RegularExpressions
 open Domain
 
 
-let phoneExists (phone: string) (source: JsonSource) : bool =
-    match source with
-    | FromPhoneMap phoneMap -> Map.containsKey phone phoneMap
-    | _ -> false
+let phoneExists (phone: string) (existingPhones: Set<string>) : bool =
+    Set.contains phone existingPhones
 
 
 
@@ -18,7 +16,7 @@ let phoneExists (phone: string) (source: JsonSource) : bool =
 // 4. Surrounding whitespace is trimmed.
 // 5. Must be unique.
 
-let validatePhone (phone: string) (source: JsonSource) : Result<string, string> =
+let validatePhone (phone: string) (existingPhones: Set<string>) : Result<string, string> =
     let trimmedPhone =
         if isNull phone then "" else phone.Trim()
 
@@ -28,7 +26,7 @@ let validatePhone (phone: string) (source: JsonSource) : Result<string, string> 
         Error "Phone number must contain between 7 and 15 digits."
     | (p: string) when not (p |> Seq.forall (fun c -> c >= '0' && c <= '9')) ->
         Error "Phone number must contain digits only."
-    | (p: string) when phoneExists p source ->
+    | (p: string) when phoneExists p existingPhones ->
         Error "This phone number already exists."
     | (p: string) ->
         Ok p
@@ -90,12 +88,12 @@ let validateAddress (address: string option) : Result<string option, string> =
 
 let validateContact
     (data: ContactData)
-    (source: JsonSource)
+    (existingPhones: Set<string>)
     : Result<ContactData, string list> =
 
     let emailInput = data.Email |> Option.defaultValue ""
 
-    match validateName data.Name, validatePhone data.PhoneNumber source, validateEmail emailInput, validateAddress data.PhysicalAddress with
+    match validateName data.Name, validatePhone data.PhoneNumber existingPhones, validateEmail emailInput, validateAddress data.PhysicalAddress with
     | Ok validName, Ok validPhone, Ok validEmail, Ok validAddress ->
         Ok {
             Name = validName
