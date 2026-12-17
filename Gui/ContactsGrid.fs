@@ -166,6 +166,40 @@ let create (onSelect: string -> unit) (onRowAction: string -> unit) : ContactsGr
         if e.ColumnIndex <> detailsColumn.Index && e.ColumnIndex <> rowActionColumn.Index then
             tryRowId e.RowIndex |> Option.iter onSelect)
 
+    let copyCell (columnIndex: int) =
+        if grid.SelectedRows.Count > 0 then
+            let cellText =
+                match grid.SelectedRows.[0].Cells.[columnIndex].Value with
+                | :? string as text -> text
+                | _ -> ""
+            if not (String.IsNullOrWhiteSpace cellText) && cellText <> "—" then
+                Clipboard.SetText(cellText)
+
+    let contextMenu = new ContextMenuStrip()
+    let copyPhoneItem = new ToolStripMenuItem("Copy Phone Number")
+    let copyEmailItem = new ToolStripMenuItem("Copy Email Address")
+    copyPhoneItem.Click.Add(fun _ -> copyCell 1)
+    copyEmailItem.Click.Add(fun _ -> copyCell 2)
+    contextMenu.Items.Add(copyPhoneItem) |> ignore
+    contextMenu.Items.Add(copyEmailItem) |> ignore
+    grid.ContextMenuStrip <- contextMenu
+    grid.Disposed.Add(fun _ -> contextMenu.Dispose())
+
+    grid.CellMouseDown.Add(fun e ->
+        if e.Button = MouseButtons.Right && e.RowIndex >= 0 then
+            grid.ClearSelection()
+            grid.Rows.[e.RowIndex].Selected <- true
+            let emailVal =
+                match grid.Rows.[e.RowIndex].Cells.[2].Value with
+                | :? string as text -> text
+                | _ -> ""
+            copyEmailItem.Enabled <- (not (String.IsNullOrWhiteSpace emailVal) && emailVal <> "—"))
+
+    grid.KeyDown.Add(fun e ->
+        if e.Control && e.KeyCode = Keys.C then
+            copyCell 1
+            e.Handled <- true)
+
     let render (content: GridContent) (tabTotal: int) =
         let now = DateTimeOffset.UtcNow
         let shown =

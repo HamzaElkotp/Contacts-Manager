@@ -51,27 +51,35 @@ let private buildDetailsFrame (titleText: string) (headingText: string) (initial
     infoCard.Size <- Size(660, 252)
     dialog.Controls.Add(infoCard)
 
-    let phoneRow, phoneValue = makeDetailRow "Phone Number" "" 610 28
+    let phoneRow, phoneValue, phoneCopy = makeCopyableDetailRow "Phone Number" 610 28
     phoneRow.Location <- Point(24, 18)
     infoCard.Controls.Add(phoneRow)
 
-    let emailRow, emailValue = makeDetailRow "Email Address" "" 610 28
+    let emailRow, emailValue, emailCopy = makeCopyableDetailRow "Email Address" 610 28
     emailRow.Location <- Point(24, 82)
     infoCard.Controls.Add(emailRow)
 
-    let addressRow, addressValue = makeDetailRow "Physical Address" "" 610 54
+    let addressRow, addressValue, addressCopy = makeCopyableDetailRow "Physical Address" 610 54
     addressRow.Location <- Point(24, 146)
     infoCard.Controls.Add(addressRow)
+
+    let mutable boundContact = initialContact
+    wireCopyButton phoneCopy (fun () -> boundContact.PhoneNumber)
+    wireCopyButton emailCopy (fun () -> boundContact.Email |> Option.defaultValue "")
+    wireCopyButton addressCopy (fun () -> boundContact.PhysicalAddress |> Option.defaultValue "")
 
     backButton.Click.Add(fun _ -> dialog.Close())
     dialog.CancelButton <- backButton
 
     let setContact (contact: Contact) =
+        boundContact <- contact
         avatar.Text <- contactInitials contact.Name
         nameLabel.Text <- contact.Name
         phoneValue.Text <- contact.PhoneNumber
         emailValue.Text <- displayOptional "—" contact.Email
         addressValue.Text <- displayOptional "—" contact.PhysicalAddress
+        emailCopy.Enabled <- contact.Email |> Option.exists (fun s -> not (String.IsNullOrWhiteSpace s))
+        addressCopy.Enabled <- contact.PhysicalAddress |> Option.exists (fun s -> not (String.IsNullOrWhiteSpace s))
 
     setContact initialContact
 

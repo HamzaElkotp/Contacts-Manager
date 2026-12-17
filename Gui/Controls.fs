@@ -139,6 +139,34 @@ let makeDetailRow (caption: string) (value: string) (width: int) (valueHeight: i
 
     container, valueLabel
 
+let wireCopyButton (button: Button) (getText: unit -> string) : unit =
+    let timer = new Timer()
+    timer.Interval <- 1400
+    timer.Tick.Add(fun _ ->
+        timer.Stop()
+        if not button.IsDisposed then
+            button.Text <- "Copy")
+    button.Disposed.Add(fun _ -> timer.Dispose())
+
+    button.Click.Add(fun _ ->
+        let text = getText ()
+        if not (String.IsNullOrWhiteSpace text) then
+            Clipboard.SetText(text)
+            button.Text <- "Copied!"
+            timer.Stop()
+            timer.Start())
+
+let makeCopyableDetailRow (caption: string) (width: int) (valueHeight: int) : Panel * Label * Button =
+    let copyWidth = 76
+    let container, valueLabel = makeDetailRow caption "" (width - copyWidth - 10) valueHeight
+    container.Size <- Size(width, container.Height)
+
+    let copyButton = makeButton Secondary "Copy" (Size(copyWidth, 28))
+    copyButton.Location <- Point(width - copyWidth, 16)
+    container.Controls.Add(copyButton)
+
+    container, valueLabel, copyButton
+
 let pinRight (container: Control) (child: Control) : unit =
     let align () =
         child.Left <- max 0 (container.ClientSize.Width - child.Width)
