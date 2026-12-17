@@ -8,6 +8,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Domain.fs" />
+    <Compile Include="Utils\PrintError.fs" />
+    <Compile Include="Validation\ContactValidation.fs" />
+    <Compile Include="StoreController\Persistence.fs" />
+    <Compile Include="StoreController\Store.fs" />
+    <Compile Include="UnitTest\StoreTest.fs" />
+    <Compile Include="UnitTest\ValidationTest.fs" />
     <Compile Include="Contact.fs" />
     <Compile Include="ContactOperations.fs" />
     <Compile Include="ContactStorage.fs" />

@@ -4,6 +4,8 @@ open System.Drawing.Drawing2D
 open System.Windows.Forms
 open Contacts_management
 open ContactOperations
+// open UnitTest.StoreTest
+// open UnitTest.ValidationTest
 
 [<EntryPoint>]
 let main _ =
@@ -708,3 +710,11 @@ let main _ =
         refreshContacts ()
         Application.Run(form)
         0
+
+// [<EntryPoint>]
+// let main _ =
+//    let filePath: string = "contacts.json"
+//    printfn "Hello from F#"
+//    runValidationTest ()
+//    // runStoreTest () |> ignore
+//    0
