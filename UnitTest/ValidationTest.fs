@@ -56,19 +56,29 @@ let runValidationTest () =
    check "Missing username fails" (Result.isError (validateEmail "@gmail.com"))
    check "Missing @ fails" (Result.isError (validateEmail "ahmed.com"))
    check "Unsupported domain fails" (Result.isError (validateEmail "john@yahoo.com"))
+
+   printfn "\n=== 3b. Physical Address Validation Tests ==="
+   check "Valid address" (validateAddress (Some "Maadi, Cairo") = Ok (Some "Maadi, Cairo"))
+   check "Trims surrounding spaces" (validateAddress (Some "  Maadi, Cairo  ") = Ok (Some "Maadi, Cairo"))
+   check "None address returns Ok None" (validateAddress None = Ok None)
+   check "Empty address returns Ok None" (validateAddress (Some "") = Ok None)
+   check "Whitespace address returns Ok None" (validateAddress (Some "   ") = Ok None)
+   check "Null address returns Ok None" (validateAddress (Some null) = Ok None)
+   check "100 chars is allowed" (Result.isOk (validateAddress (Some (String.replicate 100 "a"))))
+   check "Too long (>100 chars) fails" (Result.isError (validateAddress (Some (String.replicate 101 "a"))))
    
    printfn "\n=== 4. Full Contact Validation Tests ==="
    let validData : ContactData = {
       Name = "  Sara  "
       PhoneNumber = " 01122334455 "
       Email = Some " sara@gmail.com "
-      PhysicalAddress = None
+      PhysicalAddress = Some "  Zamalek, Cairo "
    }
    let expectedValid : ContactData = {
       Name = "Sara"
       PhoneNumber = "01122334455"
       Email = Some "sara@gmail.com"
-      PhysicalAddress = None
+      PhysicalAddress = Some "Zamalek, Cairo"
    }
    check "Valid full contact (trimmed)" (validateContact validData phoneSource = Ok expectedValid)
 
@@ -84,10 +94,10 @@ let runValidationTest () =
       Name = "A"
       PhoneNumber = "01012345678" // duplicate
       Email = Some "bad-email"
-      PhysicalAddress = None
+      PhysicalAddress = Some (String.replicate 101 "a")
    }
    match validateContact allInvalid phoneSource with
-   | Error errs -> check "Collects all 3 errors at once" (errs.Length = 3)
-   | Ok _ -> check "Collects all 3 errors at once" false
+   | Error errs -> check "Collects all 4 errors at once" (errs.Length = 4)
+   | Ok _ -> check "Collects all 4 errors at once" false
 
    printfn "\n=== Summary: %d Passed, %d Failed ===" passed failed

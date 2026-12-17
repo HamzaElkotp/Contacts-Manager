@@ -68,7 +68,24 @@ let validateName (name: string) : Result<string, string> =
     | "" -> Error "Name cannot be empty."
     | (n: string) when n.Length < 2 -> Error "Name must contain at least 2 characters."
     | (n: string) when n.Length > 20 -> Error "Name cannot exceed 20 characters."
-    | (n: string) ->  Ok n
+    | (n: string) -> Ok n
+
+
+// 1. Physical address is optional.
+// 2. Surrounding whitespace is trimmed.
+// 3. Empty or whitespace-only input means no address (None).
+// 4. Maximum 100 characters.
+
+let validateAddress (address: string option) : Result<string option, string> =
+    let trimmedAddress: string =
+        match address with
+        | Some a when not (isNull a) -> a.Trim()
+        | _ -> ""
+
+    match trimmedAddress with
+    | "" -> Ok None
+    | (a: string) when a.Length > 100 -> Error "Physical address cannot exceed 100 characters."
+    | (a: string) -> Ok (Some a)
 
 
 let validateContact
@@ -78,18 +95,19 @@ let validateContact
 
     let emailInput = data.Email |> Option.defaultValue ""
 
-    match validateName data.Name, validatePhone data.PhoneNumber source, validateEmail emailInput with
-    | Ok validName, Ok validPhone, Ok validEmail ->
+    match validateName data.Name, validatePhone data.PhoneNumber source, validateEmail emailInput, validateAddress data.PhysicalAddress with
+    | Ok validName, Ok validPhone, Ok validEmail, Ok validAddress ->
         Ok {
             Name = validName
             PhoneNumber = validPhone
             Email = validEmail
-            PhysicalAddress = data.PhysicalAddress
+            PhysicalAddress = validAddress
         }
-    | nameRes, phoneRes, emailRes ->
+    | nameRes, phoneRes, emailRes, addressRes ->
         [ nameRes |> Result.map ignore
           phoneRes |> Result.map ignore
-          emailRes |> Result.map ignore ]
+          emailRes |> Result.map ignore
+          addressRes |> Result.map ignore ]
         |> List.choose (function Error msg -> Some msg | Ok _ -> None)
         |> Error
 
