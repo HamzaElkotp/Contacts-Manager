@@ -11,14 +11,7 @@ type ButtonKind =
     | Secondary
     | Danger
 
-let makeButton (kind: ButtonKind) (text: string) (size: Size) : Button =
-    let button = new Button()
-    button.Text <- text
-    button.Size <- size
-    button.FlatStyle <- FlatStyle.Flat
-    button.Font <- Fonts.boldSmall
-    button.Cursor <- Cursors.Hand
-
+let applyButtonStyle (kind: ButtonKind) (button: Button) : unit =
     match kind with
     | Primary ->
         button.BackColor <- Colors.primary
@@ -34,6 +27,14 @@ let makeButton (kind: ButtonKind) (text: string) (size: Size) : Button =
         button.ForeColor <- Color.White
         button.FlatAppearance.BorderSize <- 0
 
+let makeButton (kind: ButtonKind) (text: string) (size: Size) : Button =
+    let button = new Button()
+    button.Text <- text
+    button.Size <- size
+    button.FlatStyle <- FlatStyle.Flat
+    button.Font <- Fonts.boldSmall
+    button.Cursor <- Cursors.Hand
+    applyButtonStyle kind button
     button
 
 let makeLabel (font: Font) (color: Color) (text: string) : Label =
@@ -47,6 +48,11 @@ let makeLabel (font: Font) (color: Color) (text: string) : Label =
 let makeCaption (text: string) : Label =
     makeLabel Fonts.caption Colors.mutedText (text.ToUpperInvariant())
 
+let applyTextBoxStyle (box: TextBox) : unit =
+    box.BackColor <- Colors.inputSurface
+    box.ForeColor <- Colors.darkText
+    box.BorderStyle <- BorderStyle.FixedSingle
+
 let makeTextBox (placeholder: string) (initialValue: string) (width: int) (height: int) (multiline: bool) : TextBox =
     let box = new TextBox()
     box.Font <- Fonts.body
@@ -54,13 +60,17 @@ let makeTextBox (placeholder: string) (initialValue: string) (width: int) (heigh
     box.PlaceholderText <- placeholder
     box.Text <- initialValue
     box.Multiline <- multiline
+    applyTextBoxStyle box
     if multiline then
         box.ScrollBars <- ScrollBars.Vertical
     box
 
+let applyCardStyle (panel: Panel) : unit =
+    panel.BackColor <- Colors.surface
+
 let makeCard (padding: Padding) : Panel =
     let panel = new Panel()
-    panel.BackColor <- Colors.surface
+    applyCardStyle panel
     panel.BorderStyle <- BorderStyle.FixedSingle
     panel.Padding <- padding
     panel
@@ -75,7 +85,16 @@ let makeDialog (title: string) (clientSize: Size) : Form =
     dialog.StartPosition <- FormStartPosition.CenterParent
     dialog.BackColor <- Colors.background
     dialog.Font <- Fonts.body
+    applyWindowTheme dialog
     dialog
+
+let confirmAction (owner: IWin32Window) (title: string) (message: string) : bool =
+    MessageBox.Show(
+        owner,
+        message,
+        title,
+        MessageBoxButtons.YesNo,
+        MessageBoxIcon.Warning) = DialogResult.Yes
 
 let contactInitials (name: string) : string =
     let trimmed = if isNull name then "" else name.Trim()

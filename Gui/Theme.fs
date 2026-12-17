@@ -1,6 +1,9 @@
 module Gui.Theme
 
+open System
 open System.Drawing
+open System.Runtime.InteropServices
+open System.Windows.Forms
 open Microsoft.Win32
 
 type ThemeMode =
@@ -103,6 +106,20 @@ let modeLabel (mode: ThemeMode) : string =
     | System -> "System"
     | Light -> "Light"
     | Dark -> "Dark"
+
+module private NativeTitleBar =
+    [<DllImport("dwmapi.dll")>]
+    extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, int& attrValue, int attrSize)
+
+let applyWindowTheme (form: Form) : unit =
+    let apply () =
+        try
+            let mutable darkFlag = if activePalette.IsDark then 1 else 0
+            NativeTitleBar.DwmSetWindowAttribute(form.Handle, 20, &darkFlag, sizeof<int>) |> ignore
+        with _ -> ()
+
+    if form.IsHandleCreated then apply ()
+    else form.HandleCreated.Add(fun _ -> apply ())
 
 type Colors private () =
     static member background = activePalette.Background
