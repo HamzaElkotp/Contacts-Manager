@@ -83,7 +83,11 @@ let create (initialState: AppState) : Form =
         applyThemeAll ()
 
     let header = Header.create toggleTheme
-    let toolbar = Toolbar.create (fun query -> applyMsg (SetQuery query) |> ignore) openAddDialog
+    let toolbar =
+        Toolbar.create
+            (fun query -> applyMsg (SetQuery query) |> ignore)
+            (fun order -> applyMsg (SetSort order) |> ignore)
+            openAddDialog
     let grid = ContactsGrid.create openDetailsDialog
 
     applyThemeAll <- fun () ->

@@ -8,11 +8,13 @@ open StoreController
 type AppState = {
     Store: ContactStore
     Query: SearchQuery
+    SortBy: SortOrder
     FilePath: string
 }
 
 type Msg =
     | SetQuery of SearchQuery
+    | SetSort of SortOrder
     | AddContact of ContactData
     | UpdateContact of id: string * ContactData
     | DeleteContact of id: string
@@ -26,6 +28,7 @@ let defaultFilePath : string =
 let emptyState (filePath: string) : AppState =
     { Store = Persistence.emptyStore
       Query = All
+      SortBy = Default
       FilePath = filePath }
 
 let loadState (filePath: string) : Result<AppState, StoreError> =
@@ -33,6 +36,7 @@ let loadState (filePath: string) : Result<AppState, StoreError> =
     |> Result.map (fun store ->
         { Store = store
           Query = All
+          SortBy = Default
           FilePath = filePath })
 
 /// Pure state transition; the boolean indicates whether the store changed and must be persisted.
@@ -40,6 +44,8 @@ let applyMsg (msg: Msg) (state: AppState) : Result<AppState * bool, StoreError> 
     match msg with
     | SetQuery query ->
         Ok ({ state with Query = query }, false)
+    | SetSort order ->
+        Ok ({ state with SortBy = order }, false)
     | AddContact data ->
         Store.addContact data state.Store
         |> Result.map (fun newStore -> { state with Store = newStore; Query = All }, true)
@@ -60,6 +66,7 @@ let dispatch (msg: Msg) (state: AppState) : Result<AppState, StoreError> =
 
 let visibleContacts (state: AppState) : Contact array =
     Store.searchContacts state.Query state.Store
+    |> Store.sortContacts state.SortBy
 
 let totalCount (state: AppState) : int =
     state.Store.Items.Length

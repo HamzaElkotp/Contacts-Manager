@@ -155,7 +155,7 @@ let create (onSelect: string -> unit) : ContactsGridView =
                 emptySubtitle.Text <- "Click \"+  Add New Contact\" to add your first contact."
             else
                 emptyTitle.Text <- "No matching contacts"
-                emptySubtitle.Text <- "Try searching with a different name or phone number."
+                emptySubtitle.Text <- "Try searching with a different name, phone, or email."
             centerEmptyMessage ()
             grid.Visible <- false
             emptyOverlay.Visible <- true
