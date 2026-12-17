@@ -9,14 +9,29 @@ open Gui.Controls
 type ContactsGridView = {
     Control: Control
     Render: Contact array -> int -> unit
+    ApplyTheme: unit -> unit
 }
+
+let private applyGridColors (grid: DataGridView) (actionColumn: DataGridViewButtonColumn) : unit =
+    grid.BackgroundColor <- Colors.surface
+    grid.GridColor <- Colors.border
+    grid.ColumnHeadersDefaultCellStyle.BackColor <- Colors.headerSurface
+    grid.ColumnHeadersDefaultCellStyle.ForeColor <- Colors.mutedText
+    grid.ColumnHeadersDefaultCellStyle.SelectionBackColor <- Colors.headerSurface
+    grid.DefaultCellStyle.BackColor <- Colors.surface
+    grid.DefaultCellStyle.ForeColor <- Colors.darkText
+    grid.DefaultCellStyle.SelectionBackColor <- Colors.primaryTint
+    grid.DefaultCellStyle.SelectionForeColor <- Colors.darkText
+    grid.RowsDefaultCellStyle.BackColor <- Colors.surface
+    grid.AlternatingRowsDefaultCellStyle.BackColor <- Colors.alternateRow
+    actionColumn.DefaultCellStyle.ForeColor <- Colors.primary
+    actionColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
+    grid.Invalidate()
 
 let private styleGrid (grid: DataGridView) : unit =
     grid.Dock <- DockStyle.Fill
-    grid.BackgroundColor <- Colors.surface
     grid.BorderStyle <- BorderStyle.None
     grid.CellBorderStyle <- DataGridViewCellBorderStyle.SingleHorizontal
-    grid.GridColor <- Colors.border
     grid.ScrollBars <- ScrollBars.Vertical
     grid.RowHeadersVisible <- false
     grid.AllowUserToAddRows <- false
@@ -30,18 +45,9 @@ let private styleGrid (grid: DataGridView) : unit =
     grid.RowTemplate.Height <- 54
     grid.EnableHeadersVisualStyles <- false
     grid.ColumnHeadersBorderStyle <- DataGridViewHeaderBorderStyle.None
-    grid.ColumnHeadersDefaultCellStyle.BackColor <- Colors.headerSurface
-    grid.ColumnHeadersDefaultCellStyle.ForeColor <- Colors.mutedText
     grid.ColumnHeadersDefaultCellStyle.Font <- Fonts.boldSmall
-    grid.ColumnHeadersDefaultCellStyle.SelectionBackColor <- Colors.headerSurface
-    grid.DefaultCellStyle.BackColor <- Colors.surface
-    grid.DefaultCellStyle.ForeColor <- Colors.darkText
     grid.DefaultCellStyle.Font <- Fonts.small
-    grid.DefaultCellStyle.SelectionBackColor <- Colors.primaryTint
-    grid.DefaultCellStyle.SelectionForeColor <- Colors.darkText
     grid.DefaultCellStyle.Padding <- Padding(8, 0, 8, 0)
-    grid.RowsDefaultCellStyle.BackColor <- Colors.surface
-    grid.AlternatingRowsDefaultCellStyle.BackColor <- Colors.alternateRow
 
 let create (onSelect: string -> unit) : ContactsGridView =
     let root = new TableLayoutPanel()
@@ -70,11 +76,10 @@ let create (onSelect: string -> unit) : ContactsGridView =
     actionColumn.Text <- "View Details"
     actionColumn.UseColumnTextForButtonValue <- true
     actionColumn.FlatStyle <- FlatStyle.Flat
-    actionColumn.DefaultCellStyle.ForeColor <- Colors.primary
-    actionColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
     actionColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
     actionColumn.FillWeight <- 75.0F
     grid.Columns.Add(actionColumn) |> ignore
+    applyGridColors grid actionColumn
 
     for column in grid.Columns do
         column.SortMode <- DataGridViewColumnSortMode.NotSortable
@@ -158,5 +163,15 @@ let create (onSelect: string -> unit) : ContactsGridView =
             emptyOverlay.Visible <- false
             grid.Visible <- true
 
+    let applyTheme () =
+        root.BackColor <- Colors.background
+        applyCardStyle surfacePanel
+        applyGridColors grid actionColumn
+        emptyOverlay.BackColor <- Colors.surface
+        emptyTitle.ForeColor <- Colors.darkText
+        emptySubtitle.ForeColor <- Colors.mutedText
+        summaryLabel.ForeColor <- Colors.mutedText
+
     { Control = root
-      Render = render }
+      Render = render
+      ApplyTheme = applyTheme }

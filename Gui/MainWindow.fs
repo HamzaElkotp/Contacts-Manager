@@ -1,7 +1,9 @@
 module Gui.MainWindow
 
+open System
 open System.Drawing
 open System.Windows.Forms
+open Microsoft.Win32
 open Domain
 open App.ContactService
 open Gui.Theme
@@ -19,6 +21,7 @@ let create (initialState: AppState) : Form =
     form.StartPosition <- FormStartPosition.CenterScreen
     form.BackColor <- Colors.background
     form.Font <- Fonts.body
+    applyWindowTheme form
 
     let page = new TableLayoutPanel()
     page.Dock <- DockStyle.Fill
@@ -34,6 +37,7 @@ let create (initialState: AppState) : Form =
     let mutable currentState = initialState
     let mutable render = ignore
     let mutable resetSearch = ignore
+    let mutable applyThemeAll = ignore
 
     let applyMsg (msg: Msg) : Result<AppState, StoreError> =
         match dispatch msg currentState with
@@ -73,9 +77,32 @@ let create (initialState: AppState) : Form =
             ContactDetails.showDialog form contact openEditDialog handleDelete
         | None -> ()
 
-    let header = Header.create ()
+    let toggleTheme () =
+        setMode (nextMode (currentMode ()))
+        applyThemeAll ()
+
+    let header = Header.create toggleTheme
     let toolbar = Toolbar.create (fun query -> applyMsg (SetQuery query) |> ignore) openAddDialog
     let grid = ContactsGrid.create openDetailsDialog
+
+    applyThemeAll <- fun () ->
+        form.BackColor <- Colors.background
+        page.BackColor <- Colors.background
+        applyWindowTheme form
+        header.ApplyTheme ()
+        toolbar.ApplyTheme ()
+        grid.ApplyTheme ()
+
+    let onSystemPrefChanged =
+        UserPreferenceChangedEventHandler(fun _ _ ->
+            if currentMode () = System && not form.IsDisposed && form.IsHandleCreated then
+                form.BeginInvoke(Action(fun () ->
+                    refreshSystemPalette ()
+                    applyThemeAll ()))
+                |> ignore)
+
+    SystemEvents.UserPreferenceChanged.AddHandler(onSystemPrefChanged)
+    form.FormClosed.Add(fun _ -> SystemEvents.UserPreferenceChanged.RemoveHandler(onSystemPrefChanged))
 
     resetSearch <- toolbar.ResetSearch
     render <- fun () ->

@@ -9,6 +9,7 @@ open Gui.Controls
 type ToolbarView = {
     Control: Control
     ResetSearch: unit -> unit
+    ApplyTheme: unit -> unit
 }
 
 let create (onQueryChange: SearchQuery -> unit) (onAddClick: unit -> unit) : ToolbarView =
@@ -72,5 +73,15 @@ let create (onQueryChange: SearchQuery -> unit) (onAddClick: unit -> unit) : Too
         finally
             suppressingEvents <- false
 
+    let applyTheme () =
+        panel.BackColor <- Colors.background
+        searchLabel.ForeColor <- Colors.darkText
+        applyTextBoxStyle searchBox
+        searchByLabel.ForeColor <- Colors.mutedText
+        nameOption.ForeColor <- Colors.darkText
+        phoneOption.ForeColor <- Colors.darkText
+        applyButtonStyle Primary addButton
+
     { Control = panel
-      ResetSearch = resetSearch }
+      ResetSearch = resetSearch
+      ApplyTheme = applyTheme }
