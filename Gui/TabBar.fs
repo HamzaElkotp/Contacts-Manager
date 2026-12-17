@@ -8,13 +8,14 @@ open Gui.Controls
 
 type TabBarView = {
     Control: Control
-    Render: ContactTab -> int -> int -> unit
+    Render: ContactTab -> int -> int -> int -> unit
     ApplyTheme: unit -> unit
 }
 
 let create
     (onSelectTab: ContactTab -> unit)
     (onUnfavoriteAll: unit -> unit)
+    (onDeleteAllOrEmpty: unit -> unit)
     : TabBarView =
 
     let panel = new Panel()
@@ -38,6 +39,10 @@ let create
     favTabButton.Margin <- Padding(0, 0, 8, 0)
     leftTabs.Controls.Add(favTabButton)
 
+    let trashTabButton = makeButton Secondary "Trash (0)" (Size(124, 36))
+    trashTabButton.Margin <- Padding(0, 0, 8, 0)
+    leftTabs.Controls.Add(trashTabButton)
+
     let rightActions = new FlowLayoutPanel()
     rightActions.FlowDirection <- FlowDirection.RightToLeft
     rightActions.WrapContents <- false
@@ -47,8 +52,13 @@ let create
     panel.Controls.Add(rightActions)
     pinRight panel rightActions
 
+    let deleteOrEmptyButton = makeButton Danger "Delete All" (Size(172, 36))
+    deleteOrEmptyButton.Margin <- Padding(0)
+    deleteOrEmptyButton.Visible <- false
+    rightActions.Controls.Add(deleteOrEmptyButton)
+
     let unfavoriteAllButton = makeButton Secondary "Unfavorite All" (Size(136, 36))
-    unfavoriteAllButton.Margin <- Padding(0)
+    unfavoriteAllButton.Margin <- Padding(0, 0, 8, 0)
     unfavoriteAllButton.Visible <- false
     rightActions.Controls.Add(unfavoriteAllButton)
 
@@ -56,20 +66,35 @@ let create
 
     allTabButton.Click.Add(fun _ -> onSelectTab AllTab)
     favTabButton.Click.Add(fun _ -> onSelectTab FavoritesTab)
+    trashTabButton.Click.Add(fun _ -> onSelectTab TrashTab)
     unfavoriteAllButton.Click.Add(fun _ -> onUnfavoriteAll ())
+    deleteOrEmptyButton.Click.Add(fun _ -> onDeleteAllOrEmpty ())
 
     let applyTabStyles () =
-        let allKind = if currentTab = AllTab then Primary else Secondary
-        let favKind = if currentTab = FavoritesTab then Primary else Secondary
-        applyButtonStyle allKind allTabButton
-        applyButtonStyle favKind favTabButton
+        applyButtonStyle (if currentTab = AllTab then Primary else Secondary) allTabButton
+        applyButtonStyle (if currentTab = FavoritesTab then Primary else Secondary) favTabButton
+        applyButtonStyle (if currentTab = TrashTab then Primary else Secondary) trashTabButton
         applyButtonStyle Secondary unfavoriteAllButton
+        applyButtonStyle Danger deleteOrEmptyButton
 
-    let render (activeTab: ContactTab) (allCount: int) (favCount: int) =
+    let render (activeTab: ContactTab) (allCount: int) (favCount: int) (trashCount: int) =
         currentTab <- activeTab
         allTabButton.Text <- sprintf "All Contacts (%d)" allCount
         favTabButton.Text <- sprintf "Favorites (%d)" favCount
+        trashTabButton.Text <- sprintf "Trash (%d)" trashCount
         unfavoriteAllButton.Visible <- (activeTab = FavoritesTab && favCount > 0)
+
+        match activeTab with
+        | AllTab ->
+            deleteOrEmptyButton.Text <- "Delete All"
+            deleteOrEmptyButton.Visible <- allCount > 0
+        | FavoritesTab ->
+            deleteOrEmptyButton.Text <- "Delete All Favorites"
+            deleteOrEmptyButton.Visible <- favCount > 0
+        | TrashTab ->
+            deleteOrEmptyButton.Text <- "Empty Trash"
+            deleteOrEmptyButton.Visible <- trashCount > 0
+
         applyTabStyles ()
 
     let applyTheme () =
@@ -78,7 +103,7 @@ let create
         rightActions.BackColor <- Colors.background
         applyTabStyles ()
 
-    render AllTab 0 0
+    render AllTab 0 0 0
 
     { Control = panel
       Render = render

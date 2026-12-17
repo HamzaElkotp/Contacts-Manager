@@ -52,6 +52,9 @@ let create (initialState: AppState) : Form =
     let submitForForm (msg: Msg) : Result<AppState, string list> =
         applyMsg msg |> Result.mapError toFormErrors
 
+    let showError (title: string) (message: string) =
+        MessageBox.Show(form, message, title, MessageBoxButtons.OK, MessageBoxIcon.Error) |> ignore
+
     let toggleFavoriteWithConfirm (owner: IWin32Window) (contact: Contact) : Result<Contact, string> =
         let confirmed =
             if contact.IsFavorite then
@@ -68,6 +71,14 @@ let create (initialState: AppState) : Form =
                 match tryFindById contact.Id nextState with
                 | Some updated -> Ok updated
                 | None -> Error (formatError (NotFound (Id contact.Id)))
+
+    let restoreWithConfirm (owner: IWin32Window) (contact: Contact) : Result<unit, string> =
+        if not (confirmAction owner "Restore Contact" (sprintf "Restore %s from Trash?" contact.Name)) then
+            Error ""
+        else
+            match applyMsg (RestoreFromTrash contact.Id) with
+            | Ok _ -> Ok ()
+            | Error err -> Error (formatError err)
 
     let openAddDialog () =
         let created =
@@ -86,34 +97,64 @@ let create (initialState: AppState) : Form =
                 | None -> Error [ formatError (NotFound (Id contact.Id)) ]))
 
     let openDetailsDialog (contactId: string) =
-        match tryFindById contactId currentState with
-        | Some contact ->
-            let handleDelete (target: Contact) =
-                applyMsg (DeleteContact target.Id)
-                |> Result.map ignore
-                |> Result.mapError formatError
+        match currentState.ActiveTab with
+        | TrashTab ->
+            match tryFindTrashedById contactId currentState with
+            | Some trashed -> ContactDetails.showTrashedDialog form trashed restoreWithConfirm
+            | None -> ()
+        | AllTab | FavoritesTab ->
+            match tryFindById contactId currentState with
+            | Some contact ->
+                let handleDelete (target: Contact) =
+                    applyMsg (DeleteContact target.Id)
+                    |> Result.map ignore
+                    |> Result.mapError formatError
 
-            ContactDetails.showDialog form contact openEditDialog toggleFavoriteWithConfirm handleDelete
-        | None -> ()
+                ContactDetails.showDialog form contact openEditDialog toggleFavoriteWithConfirm handleDelete
+            | None -> ()
 
-    let handleGridFavorite (contactId: string) =
-        match tryFindById contactId currentState with
-        | Some contact ->
-            match toggleFavoriteWithConfirm form contact with
-            | Ok _ -> ()
-            | Error msg when msg <> "" ->
-                MessageBox.Show(form, msg, "Favorite Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
-                |> ignore
-            | Error _ -> ()
-        | None -> ()
+    let handleGridRowAction (contactId: string) =
+        match currentState.ActiveTab with
+        | TrashTab ->
+            match tryFindTrashedById contactId currentState with
+            | Some trashed ->
+                match restoreWithConfirm form trashed.Contact with
+                | Ok () -> ()
+                | Error msg when msg <> "" -> showError "Restore Error" msg
+                | Error _ -> ()
+            | None -> ()
+        | AllTab | FavoritesTab ->
+            match tryFindById contactId currentState with
+            | Some contact ->
+                match toggleFavoriteWithConfirm form contact with
+                | Ok _ -> ()
+                | Error msg when msg <> "" -> showError "Favorite Error" msg
+                | Error _ -> ()
+            | None -> ()
 
     let handleUnfavoriteAll () =
         if confirmAction form "Unfavorite All Contacts" "Are you sure you want to remove all contacts from favorites?" then
             match applyMsg UnfavoriteAll with
             | Ok _ -> ()
-            | Error err ->
-                MessageBox.Show(form, formatError err, "Favorite Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
-                |> ignore
+            | Error err -> showError "Favorite Error" (formatError err)
+
+    let handleDeleteAllOrEmpty () =
+        let prompt =
+            match currentState.ActiveTab with
+            | AllTab when totalCount currentState > 0 ->
+                Some ("Delete All Contacts", sprintf "Move all %d contact(s) to Trash? They stay there for 30 days." (totalCount currentState), DeleteAllInTab)
+            | FavoritesTab when favoriteCount currentState > 0 ->
+                Some ("Delete All Favorites", sprintf "Move all %d favorite contact(s) to Trash? They stay there for 30 days." (favoriteCount currentState), DeleteAllInTab)
+            | TrashTab when trashCount currentState > 0 ->
+                Some ("Empty Trash", sprintf "Permanently delete all %d contact(s) in Trash?" (trashCount currentState), EmptyTrash)
+            | _ -> None
+
+        match prompt with
+        | Some (title, message, msg) when confirmAction form title message ->
+            match applyMsg msg with
+            | Ok _ -> ()
+            | Error err -> showError title (formatError err)
+        | _ -> ()
 
     let toggleTheme () =
         setMode (nextMode (currentMode ()))
@@ -121,13 +162,13 @@ let create (initialState: AppState) : Form =
         applyThemeAll ()
 
     let header = Header.create toggleTheme
-    let tabBar = TabBar.create (fun tab -> applyMsg (SetTab tab) |> ignore) handleUnfavoriteAll
+    let tabBar = TabBar.create (fun tab -> applyMsg (SetTab tab) |> ignore) handleUnfavoriteAll handleDeleteAllOrEmpty
     let toolbar =
         Toolbar.create
             (fun query -> applyMsg (SetQuery query) |> ignore)
             (fun order -> applyMsg (SetSort order) |> ignore)
             openAddDialog
-    let grid = ContactsGrid.create openDetailsDialog handleGridFavorite
+    let grid = ContactsGrid.create openDetailsDialog handleGridRowAction
 
     applyThemeAll <- fun () ->
         form.BackColor <- Colors.background
@@ -152,8 +193,12 @@ let create (initialState: AppState) : Form =
     resetSearch <- toolbar.ResetSearch
     render <- fun () ->
         header.Render (totalCount currentState)
-        tabBar.Render currentState.ActiveTab (totalCount currentState) (favoriteCount currentState)
-        grid.Render currentState.ActiveTab (visibleContacts currentState) (tabCount currentState)
+        tabBar.Render currentState.ActiveTab (totalCount currentState) (favoriteCount currentState) (trashCount currentState)
+        let content =
+            match currentState.ActiveTab with
+            | TrashTab -> ContactsGrid.TrashedContacts (visibleTrash currentState)
+            | tab -> ContactsGrid.ActiveContacts (tab, visibleContacts currentState)
+        grid.Render content (tabCount currentState)
 
     page.Controls.Add(header.Control, 0, 0)
     page.Controls.Add(tabBar.Control, 0, 1)

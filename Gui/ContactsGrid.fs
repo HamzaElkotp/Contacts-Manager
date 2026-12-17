@@ -1,21 +1,27 @@
 module Gui.ContactsGrid
 
+open System
 open System.Drawing
 open System.Windows.Forms
 open Domain
+open StoreController
 open Gui.Theme
 open Gui.Controls
 
+type GridContent =
+    | ActiveContacts of tab: ContactTab * items: Contact array
+    | TrashedContacts of items: TrashedContact array
+
 type ContactsGridView = {
     Control: Control
-    Render: ContactTab -> Contact array -> int -> unit
+    Render: GridContent -> int -> unit
     ApplyTheme: unit -> unit
 }
 
 let private applyGridColors
     (grid: DataGridView)
-    (favoriteColumn: DataGridViewButtonColumn)
-    (actionColumn: DataGridViewButtonColumn)
+    (rowActionColumn: DataGridViewButtonColumn)
+    (detailsColumn: DataGridViewButtonColumn)
     : unit =
 
     grid.BackgroundColor <- Colors.surface
@@ -29,10 +35,10 @@ let private applyGridColors
     grid.DefaultCellStyle.SelectionForeColor <- Colors.darkText
     grid.RowsDefaultCellStyle.BackColor <- Colors.surface
     grid.AlternatingRowsDefaultCellStyle.BackColor <- Colors.alternateRow
-    favoriteColumn.DefaultCellStyle.ForeColor <- Colors.primary
-    favoriteColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
-    actionColumn.DefaultCellStyle.ForeColor <- Colors.primary
-    actionColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
+    rowActionColumn.DefaultCellStyle.ForeColor <- Colors.primary
+    rowActionColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
+    detailsColumn.DefaultCellStyle.ForeColor <- Colors.primary
+    detailsColumn.DefaultCellStyle.SelectionForeColor <- Colors.primary
     grid.Invalidate()
 
 let private styleGrid (grid: DataGridView) : unit =
@@ -56,7 +62,13 @@ let private styleGrid (grid: DataGridView) : unit =
     grid.DefaultCellStyle.Font <- Fonts.small
     grid.DefaultCellStyle.Padding <- Padding(8, 0, 8, 0)
 
-let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : ContactsGridView =
+let private formatDaysRemaining (now: DateTimeOffset) (trashed: TrashedContact) : string =
+    match Persistence.daysRemainingInTrash now trashed with
+    | 0 -> "Expires today"
+    | 1 -> "1 day left"
+    | days -> sprintf "%d days left" days
+
+let create (onSelect: string -> unit) (onRowAction: string -> unit) : ContactsGridView =
     let root = new TableLayoutPanel()
     root.Dock <- DockStyle.Fill
     root.ColumnCount <- 1
@@ -75,27 +87,30 @@ let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : Conta
     grid.Columns.Add("ContactName", "Contact Name") |> ignore
     grid.Columns.Add("PhoneNumber", "Phone Number") |> ignore
     grid.Columns.Add("EmailAddress", "Email Address") |> ignore
-    grid.Columns.Add("Address", "Physical Address") |> ignore
+    let detailColumn = new DataGridViewTextBoxColumn()
+    detailColumn.Name <- "Detail"
+    detailColumn.HeaderText <- "Physical Address"
+    grid.Columns.Add(detailColumn) |> ignore
 
-    let favoriteColumn = new DataGridViewButtonColumn()
-    favoriteColumn.Name <- "Favorite"
-    favoriteColumn.HeaderText <- "Favorite"
-    favoriteColumn.UseColumnTextForButtonValue <- false
-    favoriteColumn.FlatStyle <- FlatStyle.Flat
-    favoriteColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
-    favoriteColumn.FillWeight <- 65.0F
-    grid.Columns.Add(favoriteColumn) |> ignore
+    let rowActionColumn = new DataGridViewButtonColumn()
+    rowActionColumn.Name <- "RowAction"
+    rowActionColumn.HeaderText <- "Favorite"
+    rowActionColumn.UseColumnTextForButtonValue <- false
+    rowActionColumn.FlatStyle <- FlatStyle.Flat
+    rowActionColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
+    rowActionColumn.FillWeight <- 65.0F
+    grid.Columns.Add(rowActionColumn) |> ignore
 
-    let actionColumn = new DataGridViewButtonColumn()
-    actionColumn.Name <- "Action"
-    actionColumn.HeaderText <- "Action"
-    actionColumn.Text <- "View Details"
-    actionColumn.UseColumnTextForButtonValue <- true
-    actionColumn.FlatStyle <- FlatStyle.Flat
-    actionColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
-    actionColumn.FillWeight <- 70.0F
-    grid.Columns.Add(actionColumn) |> ignore
-    applyGridColors grid favoriteColumn actionColumn
+    let detailsColumn = new DataGridViewButtonColumn()
+    detailsColumn.Name <- "Action"
+    detailsColumn.HeaderText <- "Action"
+    detailsColumn.Text <- "View Details"
+    detailsColumn.UseColumnTextForButtonValue <- true
+    detailsColumn.FlatStyle <- FlatStyle.Flat
+    detailsColumn.DefaultCellStyle.Alignment <- DataGridViewContentAlignment.MiddleCenter
+    detailsColumn.FillWeight <- 70.0F
+    grid.Columns.Add(detailsColumn) |> ignore
+    applyGridColors grid rowActionColumn detailsColumn
 
     for column in grid.Columns do
         column.SortMode <- DataGridViewColumnSortMode.NotSortable
@@ -143,49 +158,70 @@ let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : Conta
 
     grid.CellContentClick.Add(fun e ->
         match tryRowId e.RowIndex with
-        | Some contactId when e.ColumnIndex = actionColumn.Index -> onSelect contactId
-        | Some contactId when e.ColumnIndex = favoriteColumn.Index -> onToggleFavorite contactId
+        | Some contactId when e.ColumnIndex = detailsColumn.Index -> onSelect contactId
+        | Some contactId when e.ColumnIndex = rowActionColumn.Index -> onRowAction contactId
         | _ -> ())
 
     grid.CellDoubleClick.Add(fun e ->
-        if e.ColumnIndex <> actionColumn.Index && e.ColumnIndex <> favoriteColumn.Index then
+        if e.ColumnIndex <> detailsColumn.Index && e.ColumnIndex <> rowActionColumn.Index then
             tryRowId e.RowIndex |> Option.iter onSelect)
 
-    let render (activeTab: ContactTab) (visibleContacts: Contact array) (tabTotal: int) =
+    let render (content: GridContent) (tabTotal: int) =
+        let now = DateTimeOffset.UtcNow
+        let shown =
+            match content with
+            | ActiveContacts (_, items) -> items.Length
+            | TrashedContacts items -> items.Length
+
         grid.SuspendLayout()
         try
             grid.Rows.Clear()
-            for contact in visibleContacts do
-                let emailText = displayOptional "—" contact.Email
-                let addressText = displayOptional "—" contact.PhysicalAddress
-                let favLabel =
-                    match activeTab with
-                    | FavoritesTab -> "Unfavorite"
-                    | AllTab | TrashTab -> if contact.IsFavorite then "★ Favorite" else "☆ Favorite"
+            match content with
+            | ActiveContacts (tab, items) ->
+                detailColumn.HeaderText <- "Physical Address"
+                rowActionColumn.HeaderText <- "Favorite"
+                for contact in items do
+                    let emailText = displayOptional "—" contact.Email
+                    let addressText = displayOptional "—" contact.PhysicalAddress
+                    let actionLabel =
+                        match tab with
+                        | FavoritesTab -> "Unfavorite"
+                        | AllTab | TrashTab -> if contact.IsFavorite then "★ Favorite" else "☆ Favorite"
 
-                let rowIndex =
-                    grid.Rows.Add(contact.Name, contact.PhoneNumber, emailText, addressText, favLabel, "View Details")
-                grid.Rows.[rowIndex].Tag <- contact.Id
+                    let rowIndex =
+                        grid.Rows.Add(contact.Name, contact.PhoneNumber, emailText, addressText, actionLabel, "View Details")
+                    grid.Rows.[rowIndex].Tag <- contact.Id
+            | TrashedContacts items ->
+                detailColumn.HeaderText <- "Retention"
+                rowActionColumn.HeaderText <- "Restore"
+                for trashed in items do
+                    let c = trashed.Contact
+                    let emailText = displayOptional "—" c.Email
+                    let retentionText = formatDaysRemaining now trashed
+                    let rowIndex =
+                        grid.Rows.Add(c.Name, c.PhoneNumber, emailText, retentionText, "Restore", "View Details")
+                    grid.Rows.[rowIndex].Tag <- c.Id
+
             grid.ClearSelection()
         finally
             grid.ResumeLayout()
 
-        let shown = visibleContacts.Length
         let noun = if tabTotal = 1 then "contact" else "contacts"
         summaryLabel.Text <- sprintf "Showing %d of %d %s" shown tabTotal noun
 
         if shown = 0 then
             if tabTotal = 0 then
-                match activeTab with
-                | AllTab ->
+                match content with
+                | ActiveContacts (AllTab, _) ->
                     emptyTitle.Text <- "No contacts yet"
                     emptySubtitle.Text <- "Click \"+  Add New Contact\" to add your first contact."
-                | FavoritesTab ->
+                | ActiveContacts (FavoritesTab, _) ->
                     emptyTitle.Text <- "No favorite contacts yet"
                     emptySubtitle.Text <- "Click \"☆ Favorite\" on a contact to add it to Favorites."
-                | TrashTab ->
+                | ActiveContacts (TrashTab, _)
+                | TrashedContacts _ ->
                     emptyTitle.Text <- "Trash is empty"
-                    emptySubtitle.Text <- "Deleted contacts stay here for 30 days."
+                    emptySubtitle.Text <- "Deleted contacts remain here for 30 days."
             else
                 emptyTitle.Text <- "No matching contacts"
                 emptySubtitle.Text <- "Try searching with a different name, phone, or email."
@@ -199,7 +235,7 @@ let create (onSelect: string -> unit) (onToggleFavorite: string -> unit) : Conta
     let applyTheme () =
         root.BackColor <- Colors.background
         applyCardStyle surfacePanel
-        applyGridColors grid favoriteColumn actionColumn
+        applyGridColors grid rowActionColumn detailsColumn
         emptyOverlay.BackColor <- Colors.surface
         emptyTitle.ForeColor <- Colors.darkText
         emptySubtitle.ForeColor <- Colors.mutedText
